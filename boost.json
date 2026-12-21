@@ -1,0 +1,30 @@
+{
+    "agents": [
+        "claude_code",
+        "antigravity"
+    ],
+    "cloud": true,
+    "guidelines": true,
+    "mcp": true,
+    "nightwatch": false,
+    "packages": [
+        "spatie/boost-spatie-guidelines",
+        "livewire/blaze",
+        "spatie/laravel-permission"
+    ],
+    "sail": false,
+    "skills": [
+        "infer-conventions",
+        "deploying-to-cloud",
+        "fortify-development",
+        "laravel-best-practices",
+        "testing-best-practices",
+        "configuring-horizon",
+        "fluxui-development",
+        "livewire-development",
+        "tailwindcss-development",
+        "blaze-optimize",
+        "laravel-permission-development",
+        "spatie-laravel-php-standards"
+    ]
+}
