@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guía Visual Funcional — App Clínica (Colombia)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-soft: #ccfbf1;
+      --primary-dark: #115e59;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --success: #15803d;
+      --success-soft: #dcfce7;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Layout */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 260px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid #1e293b;
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; color: #fff; }
+    .brand span { font-size: 11px; color: #94a3b8; display: block; }
+
+    .nav-label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: #64748b; padding: 10px 10px 6px; font-weight: 600;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; border: none;
+      color: #cbd5e1; padding: 10px 12px; border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13.5px; font-weight: 500; margin-bottom: 4px; transition: all 0.15s;
+    }
+    .nav-btn:hover { background: #1e293b; color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .nav-pill {
+      font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); color: #fff;
+    }
+
+    .sidebar-footer {
+      margin-top: auto; padding: 12px; border-radius: 8px;
+      background: #1e293b; font-size: 12px; color: #94a3b8;
+    }
+    .sidebar-footer strong { color: #f8fafc; display: block; margin-bottom: 4px; }
+
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; position: sticky; top: 0; z-index: 20;
+    }
+    .search-box {
+      flex: 1; max-width: 420px; display: flex; align-items: center;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 12px; gap: 8px; cursor: pointer;
+    }
+    .search-box input {
+      border: none; background: transparent; outline: none; width: 100%; font-size: 13px; color: var(--text);
+    }
+    .kbd {
+      font-size: 11px; padding: 2px 6px; background: #fff; border: 1px solid var(--border);
+      border-radius: 5px; color: var(--muted); font-family: monospace;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-info { background: var(--accent-soft); color: var(--accent); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); }
+    .badge-neutral { background: var(--surface-alt); color: var(--muted); }
+
+    .content { padding: 22px 24px; flex: 1; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .view-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .view-header h2 { font-size: 20px; font-weight: 700; }
+    .view-header p { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-purple { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .btn-purple:hover { opacity: 0.92; }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 700; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    /* Grids */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-bottom: 18px;
+    }
+    .kpi-value { font-size: 24px; font-weight: 800; margin: 4px 0; }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+    /* Agenda */
+    .agenda-grid {
+      display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px;
+    }
+    .slot-item {
+      border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 8px; padding: 11px 12px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #fff;
+    }
+    .slot-item.visitor { border-left-color: var(--purple); background: #faf5ff; }
+    .slot-item.blocked { border-left-color: #94a3b8; background: var(--surface-alt); }
+    .slot-time { font-weight: 700; font-size: 13px; color: var(--primary-dark); min-width: 92px; }
+    .slot-item.visitor .slot-time { color: var(--purple); }
+    .slot-meta { font-size: 12px; color: var(--muted); }
+
+    /* HCE 3 Columns */
+    .hce-grid {
+      display: grid; grid-template-columns: 280px 1fr 300px; gap: 16px; align-items: start;
+    }
+    .allergy-banner {
+      background: var(--danger-soft); border: 1px solid #fecaca; color: #991b1b;
+      padding: 10px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .field-group { margin-bottom: 12px; }
+    .field-group label {
+      display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px;
+    }
+    .field-group input, .field-group select, .field-group textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 7px;
+      padding: 8px 10px; font-size: 13px; font-family: inherit; background: #fff;
+    }
+    .field-group textarea { min-height: 68px; resize: vertical; }
+    .field-group input:disabled, .field-group textarea:disabled, .field-group select:disabled {
+      background: var(--surface-alt); color: #475569; cursor: not-allowed;
+    }
+    .vitals-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .hash-box {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      padding: 10px; border-radius: 8px; font-size: 11.5px; margin-top: 10px;
+      word-break: break-all; display: none;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-alt); font-size: 11.5px; text-transform: uppercase; color: var(--muted); }
+    tr:hover td { background: #f8fafc; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; max-width: 520px; width: 100%;
+      padding: 20px; box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+    }
+    .modal-actions {
+      display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;
+    }
+
+    .privacy-note {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+      font-size: 12px; padding: 9px 12px; border-radius: 8px; margin-bottom: 12px;
+    }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #fff;
+      padding: 12px 16px; border-radius: 9px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; z-index: 60;
+    }
+
+    @media (max-width: 1100px) {
+      .hce-grid { grid-template-columns: 1fr; }
+      .agenda-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">C+</div>
+        <div>
+          <h1>Clínica Core</h1>
+          <span>IPS Roldanillo · REPS 7662201</span>
+        </div>
+      </div>
+
+      <div class="nav-label">Vistas Estándar MVP</div>
+      <button class="nav-btn active" onclick="switchView('agenda', this)">
+        <span>1. Agenda &amp; Visitantes</span>
+        <span class="nav-pill">Gmail</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('hce', this)">
+        <span>2. Historia Clínica (3 Col)</span>
+        <span class="nav-pill">SOAP</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('rips', this)">
+        <span>3. Tablero FEV-RIPS / MUV</span>
+        <span class="nav-pill">Res. 948</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('contratos', this)">
+        <span>4. CUCON, Fluvia &amp; Urgencias</span>
+        <span class="nav-pill">ERP</span>
+      </button>
+
+      <div class="sidebar-footer">
+        <strong>Guía Interactiva de UX</strong>
+        Prototipo funcional de referencia para desarrollo en Laravel + Livewire + Blaze. Cero datos reales de pacientes.
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <div class="search-box" onclick="showToast('Paleta rápida (Ctrl+K): busca pacientes por cédula, códigos CUPS o CIE-10/11 en < 1 segundo.')">
+          <span>🔍</span>
+          <input type="text" placeholder="Buscar paciente, cédula, CUPS o diagnóstico..." readonly />
+          <span class="kbd">Ctrl + K</span>
+        </div>
+        <div class="topbar-right">
+          <span class="badge badge-success">● Turno Caja Fluvia: Abierto</span>
+          <span class="badge badge-info">● Gmail Sync: Activo</span>
+          <button class="btn btn-sm" onclick="showToast('Lector PDF417 / QR listo: acerca la cédula colombiana para autocompletar en 1 segundo.')">🪪 Escanear Cédula</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VISTA 1: AGENDA -->
+        <section id="view-agenda" class="view active">
+          <div class="view-header">
+            <div>
+              <h2>Agenda Clínica — Lunes 21 de Diciembre de 2026</h2>
+              <p>Gestión unificada de médicos de planta, especialistas visitantes recurrentes y sincronización privada con Google Calendar.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-purple" onclick="openVisitModal()">+ Programar Visita Especialista</button>
+              <button class="btn btn-primary" onclick="showToast('Nueva cita rápida (máximo 3 clics): paciente → cupo → confirmación WhatsApp.')">+ Nueva Cita</button>
+            </div>
+          </div>
+
+          <div class="privacy-note">
+            🔒 <strong>Privacidad Ley 1581 en Google Calendar:</strong> Los eventos enviados al correo Gmail de cada profesional solo muestran horario, consultorio y código de cita (ej. <em>"Consulta - #C108"</em>). Nunca se envían cédulas ni diagnósticos.
+          </div>
+
+          <div class="agenda-grid">
+            <div class="card">
+              <div class="card-title">
+                <span>Médicos de Planta · Dra. Laura Gómez (Medicina General)</span>
+                <span class="badge badge-success">✓ Gmail Sync Activo (laura.gomez@gmail.com)</span>
+              </div>
+
+              <div class="slot-item">
+                <div>
+                  <div class="slot-time">08:00 – 08:20</div>
+                  <strong>María Fernanda Rojas (CC 1098***432)</strong>
+                  <div class="slot-meta">Control Hipertensión · EPS Sura · Copago $4.500 (Pagado en Fluvia)</div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="switchView('hce', document.querySelectorAll('.nav-btn')[1])">Abrir HCE</button>
+              </div>
+
+              <div class="slot-item">
+                <div>
+                  <div class="slot-time">08:20 – 08:40</div>
+                  <strong>Carlos Andrés Mejía (CC 1112***890)</strong>
+                  <div class="slot-meta">Consulta Primera Vez · Particular · Confirmado por WhatsApp</div>
+                </div>
+                <span class="badge badge-info">En sala</span>
+              </div>
+
+              <div class="slot-item blocked">
+                <div>
+                  <div class="slot-time" style="color:#475569;">09:00 – 09:30</div>
+                  <strong>Bloqueo sincronizado desde Google Calendar</strong>
+                  <div class="slot-meta">Evento privado externo ("Ocupado") — protege contra cruces de horario</div>
+                </div>
+                <span class="badge badge-neutral">Google Sync</span>
+              </div>
+
+              <div class="slot-item">
+                <div>
+                  <div class="slot-time">09:30 – 09:50</div>
+                  <strong>Cupo Disponible</strong>
+                  <div class="slot-meta">Consultorio 2 · Duración 20 min</div>
+                </div>
+                <button class="btn btn-sm" onclick="showToast('Cupo 09:30 seleccionado para agendamiento rápido.')">Agendar</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Especialistas Visitantes Recurrentes</span>
+                <span class="badge badge-purple">Autogestión Activa</span>
+              </div>
+
+              <div id="visitor-list">
+                <div class="slot-item visitor">
+                  <div>
+                    <div class="slot-time">1er y 3er Viernes</div>
+                    <strong>Dr. Julián Ospina · Cardiología</strong>
+                    <div class="slot-meta">Próxima visita: 02 Ene 2027 · 08:00–13:00 · 10/12 cupos · Honorario 70%</div>
+                    <div style="margin-top:6px;">
+                      <span class="badge badge-success">✓ Gmail Sync</span>
+                      <span class="badge badge-purple">Confirmada</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="slot-item visitor">
+                  <div>
+                    <div class="slot-time">Último Sábado / Mes</div>
+                    <strong>Dra. Andrea Pardo · Dermatología</strong>
+                    <div class="slot-meta">Próxima visita: 26 Dic 2026 · 09:00–14:00 · 8/10 cupos · Lista espera: 3</div>
+                    <div style="margin-top:6px;">
+                      <span class="badge badge-success">✓ Gmail Sync</span>
+                      <span class="badge badge-info">Publicada</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VISTA 2: HCE 3 COLUMNAS -->
+        <section id="view-hce" class="view">
+          <div class="view-header">
+            <div>
+              <h2>Historia Clínica Electrónica — Atención #ENC-2026-1042</h2>
+              <p>Diseño en 3 columnas para reducir la digitación y capturar automáticamente los datos de la Resolución 948 de 2026.</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <span id="hce-status-badge" class="badge badge-warn">Borrador Editable · Autoguardado</span>
+              <button id="btn-sign-hce" class="btn btn-primary" onclick="signEncounter()">🔒 Firmar y Cerrar Atención</button>
+              <button id="btn-addendum" class="btn btn-purple" style="display:none;" onclick="openAddendumModal()">+ Nota Aclaratoria</button>
+            </div>
+          </div>
+
+          <div class="hce-grid">
+            <!-- Columna 1: Contexto -->
+            <div class="card">
+              <div class="card-title"><span>Contexto del Paciente</span><span class="badge badge-neutral">38 años · F</span></div>
+              <div class="allergy-banner">⚠ ALERGIA REGISTRADA: Penicilina y AINEs (Ibuprofeno)</div>
+              <p style="font-size:13px;"><strong>María Fernanda Rojas</strong></p>
+              <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">CC 1098765432 · EPS Sura (Contributivo) · Código VIDA activo</p>
+              <hr style="border:none; border-top:1px solid var(--border); margin:10px 0;" />
+              <div style="font-size:12.5px;">
+                <strong>Antecedentes clave:</strong>
+                <ul style="padding-left:16px; margin:6px 0 10px; color:#334155;">
+                  <li>Hipertensión arterial esencial (2023)</li>
+                  <li>Sin cirugías previas</li>
+                </ul>
+                <strong>Medicación activa:</strong>
+                <ul style="padding-left:16px; margin:6px 0 10px; color:#334155;">
+                  <li>Losartán 50 mg c/12h</li>
+                </ul>
+                <strong>Última atención (18-Sep-2026):</strong>
+                <p style="color:var(--muted); margin-top:4px;">PA 128/82 mmHg. Adherencia adecuada. Próximo control en 3 meses.</p>
+              </div>
+            </div>
+
+            <!-- Columna 2: SOAP -->
+            <div class="card">
+              <div class="card-title"><span>Evolución Clínica (SOAP)</span><span class="badge badge-info">Ambulatoria</span></div>
+              <div class="vitals-row">
+                <div class="field-group"><label>PA (mmHg)</label><input id="f-pa" value="124/78" /></div>
+                <div class="field-group"><label>FC (lpm)</label><input id="f-fc" value="72" /></div>
+                <div class="field-group"><label>Peso (kg)</label><input id="f-peso" value="62" /></div>
+                <div class="field-group"><label>IMC</label><input value="23.1" disabled /></div>
+              </div>
+              <div class="field-group">
+                <label>S — Subjetivo (Motivo y enfermedad actual)</label>
+                <textarea id="f-s">Paciente asiste a control programado de hipertensión arterial. Refiere buena tolerancia a Losartán, sin cefalea, disnea ni edemas.</textarea>
+              </div>
+              <div class="field-group">
+                <label>O — Objetivo (Examen físico)</label>
+                <textarea id="f-o">Alerta, hidratada, ruidos cardíacos rítmicos sin soplos, pulmones bien ventilados, extremidades sin edema.</textarea>
+              </div>
+              <div class="field-group">
+                <label>A — Análisis y Diagnóstico (CIE-10 / CIE-11 para Res. 948/2026)</label>
+                <select id="f-dx">
+                  <option selected>CIE-10: I10X | CIE-11: BA00 — Hipertensión esencial (primaria)</option>
+                  <option>CIE-10: E119 | CIE-11: 5A11 — Diabetes mellitus tipo 2</option>
+                  <option>CIE-10: J069 | CIE-11: CA07 — Infección aguda de vías respiratorias</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>P — Plan de Manejo</label>
+                <textarea id="f-p">Continuar Losartán 50 mg cada 12 horas. Solicitar perfil lipídico y creatinina de control. Control en 3 meses. Signos de alarma explicados.</textarea>
+              </div>
+
+              <div id="hash-box" class="hash-box"></div>
+              <div id="addenda-container" style="margin-top:10px;"></div>
+            </div>
+
+            <!-- Columna 3: Órdenes y RIPS transparente -->
+            <div class="card">
+              <div class="card-title"><span>Salidas, RIPS &amp; Liquidación</span></div>
+              <div class="field-group">
+                <label>CUPS de la Atención (Mapeo RIPS)</label>
+                <select id="f-cups">
+                  <option selected>890201 — Consulta primera vez / control medicina general</option>
+                  <option>890301 — Consulta de control por medicina especializada</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>Finalidad / Causa Externa (SISPRO)</label>
+                <input id="f-fin" value="16 - Detección / Control · Causa 38 - Enfermedad general" />
+              </div>
+              <div class="field-group">
+                <label>Contrato / CUCON Aplicado</label>
+                <input value="EPS Sura · CUCON-SIIFA-2026-00491" disabled />
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+                <button class="btn btn-sm" onclick="showToast('Fórmula médica generada en PDF con código QR verificable.')">📄 Generar Fórmula PDF + QR</button>
+                <button class="btn btn-sm" onclick="showToast('Consentimiento informado firmado y archivado en almacenamiento cifrado.')">✍ Consentimiento Informado</button>
+                <button class="btn btn-sm" onclick="showToast('Liquidación enviada a Fluvia ERP vía API v1 (sin datos clínicos).')">💳 Liquidar Copago en Fluvia</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VISTA 3: TABLERO FEV-RIPS / MUV -->
+        <section id="view-rips" class="view">
+          <div class="view-header">
+            <div>
+              <h2>Tablero FEV-RIPS y Validación MUV (Resolución 948 de 2026)</h2>
+              <p>Seguimiento de validación conjunta XML FEV + JSON RIPS, obtención de CUV y control del plazo legal de 22 días hábiles.</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn" onclick="showToast('Generando JSON de RIPS sin factura para atenciones asistenciales no facturadas.')">+ RIPS sin Factura</button>
+              <button class="btn btn-primary" onclick="showToast('Encolando pre-validados hacia la API Docker del MUV vía Redis/Horizon.')">⚡ Validar Pendientes en MUV</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card"><div class="kpi-label">Validadas con CUV (Mes)</div><div class="kpi-value" style="color:var(--success);">184</div><span class="badge badge-success">96.8% primer intento</span></div>
+            <div class="card"><div class="kpi-label">Rechazadas por Regla MUV</div><div class="kpi-value" style="color:var(--danger);">3</div><span class="badge badge-danger">Requieren corrección</span></div>
+            <div class="card"><div class="kpi-label">En Riesgo (&gt;18 días hábiles)</div><div class="kpi-value" style="color:var(--warn);">2</div><span class="badge badge-warn">Semáforo Naranja/Rojo</span></div>
+            <div class="card"><div class="kpi-label">Sincronizadas a Fluvia CxC</div><div class="kpi-value" style="color:var(--accent);">184</div><span class="badge badge-info">CUFE + CUV enlazados</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Transmisiones FEV-RIPS Recientes</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Factura / Tipo</th>
+                    <th>Pagador (CUCON)</th>
+                    <th>Semáforo 22 Días</th>
+                    <th>Estado MUV</th>
+                    <th>CUV</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>CLIN10452</strong><br><span style="font-size:11px;color:var(--muted);">FEV + RIPS</span></td>
+                    <td>EPS Sura<br><span style="font-size:11px;color:var(--muted);">CUCON-SIIFA-2026-00491</span></td>
+                    <td><span class="badge badge-success">Día 2 / 22</span></td>
+                    <td><span class="badge badge-success">Validado</span></td>
+                    <td style="font-family:monospace;font-size:11.5px;">CUV-948-A8F12C90E4</td>
+                    <td><button class="btn btn-sm" onclick="showToast('Descargando paquete de radicación: PDF FEV + XML + JSON RIPS + Certificado CUV.')">Paquete ZIP</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>CLIN10448</strong><br><span style="font-size:11px;color:var(--muted);">FEV + RIPS</span></td>
+                    <td>Nueva EPS<br><span style="font-size:11px;color:var(--muted);">CUCON-SIIFA-2026-00118</span></td>
+                    <td><span class="badge badge-danger">Día 20 / 22</span></td>
+                    <td><span class="badge badge-danger">Rechazado (Regla RVC014)</span></td>
+                    <td>—</td>
+                    <td><button class="btn btn-danger btn-sm" onclick="openErrorModal()">Ver Error y Corregir</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>RS-00019</strong><br><span style="font-size:11px;color:var(--muted);">Nota de Ajuste RIPS</span></td>
+                    <td>Sanitas EPS<br><span style="font-size:11px;color:var(--muted);">Sobre FEV CLIN10399</span></td>
+                    <td><span class="badge badge-warn">Día 14 / 22</span></td>
+                    <td><span class="badge badge-info">En Cola MUV</span></td>
+                    <td>Pendiente</td>
+                    <td><button class="btn btn-sm" onclick="showToast('Job SubmitRipsToMuvJob en ejecución en Redis/Horizon.')">Ver Estado</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VISTA 4: CONTRATOS CUCON, FLUVIA Y URGENCIAS -->
+        <section id="view-contratos" class="view">
+          <div class="view-header">
+            <div>
+              <h2>Contratos CUCON (SIIFA), Integración Fluvia ERP y Escalabilidad</h2>
+              <p>Administración de convenios pagadores, puente seguro hacia Fluvia ERP (vertical personalizado) y preparación del futuro módulo de Urgencias.</p>
+            </div>
+          </div>
+
+          <div class="agenda-grid">
+            <div class="card">
+              <div class="card-title"><span>Contratos Vigentes con Pagadores (CUCON)</span></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Pagador</th><th>CUCON (SIIFA)</th><th>Modalidad</th><th>Estado</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><strong>EPS Sura</strong></td><td style="font-family:monospace;">CUCON-SIIFA-2026-00491</td><td>Evento</td><td><span class="badge badge-success">Activo</span></td></tr>
+                    <tr><td><strong>Nueva EPS</strong></td><td style="font-family:monospace;">CUCON-SIIFA-2026-00118</td><td>Evento</td><td><span class="badge badge-success">Activo</span></td></tr>
+                    <tr><td><strong>Particulares</strong></td><td style="font-family:monospace;">N/A (Particular)</td><td>Particular</td><td><span class="badge badge-info">Tarifario Base</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>Puente Dual: App Clínica ↔ Fluvia ERP</span><span class="badge badge-success">BFF Seguro</span></div>
+              <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
+                Tenant ERP: <code>clinica-roldanillo.fluvia.cloud</code> · Vertical: <strong>personalizado</strong> (Citas y Notas de Fluvia apagados / 404).
+              </p>
+              <ul style="font-size:12.5px; padding-left:18px; color:#334155; margin-bottom:12px;">
+                <li><strong>Sincronizado:</strong> Terceros fiscales (sin PHI), recaudos en caja/billeteras, facturas con CUFE+CUV hacia CxC y honorarios de especialistas visitantes.</li>
+                <li><strong>Webhooks HMAC:</strong> Actualización automática al registrar abonos de EPS o cierre de turno de caja.</li>
+              </ul>
+              <button class="btn btn-sm" onclick="showToast('Ping API v1 Fluvia: 200 OK · Turno de caja abierto · 0 eventos fallidos en cola.')">Probar Conexión API v1 Fluvia</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:16px; border-style:dashed; background:#f8fafc;">
+            <div class="card-title">
+              <span>Módulo Futuro: Urgencias y Observación (Fase 5)</span>
+              <span class="badge badge-neutral">Desactivado en MVP · MER Preparado</span>
+            </div>
+            <p style="font-size:13px; color:var(--muted);">
+              La base de datos ya soporta <code>encounter_type = emergency_future</code>, <code>triage_level (I–V)</code>, atenciones sin cita previa (<code>appointment_id nullable</code>) y los nodos JSON RIPS de <code>urgencias</code> y <code>hospitalizacion</code>. Activar este módulo no requerirá migrar ni reconstruir el núcleo ambulatorio.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Programar Visita Especialista -->
+  <div id="visit-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Programar Visita de Especialista Recurrente</h3>
+        <button class="btn btn-sm" onclick="closeModal('visit-modal')">✕</button>
+      </div>
+      <div class="field-group">
+        <label>Especialista</label>
+        <input id="m-esp" value="Dr. Mateo Valencia · Ortopedia" />
+      </div>
+      <div class="field-group">
+        <label>Patrón de Recurrencia</label>
+        <select id="m-rec">
+          <option>2do y 4to Jueves de cada mes</option>
+          <option>Todos los Sábados quincenales</option>
+          <option>Primer Miércoles de cada mes</option>
+        </select>
+      </div>
+      <div class="vitals-row" style="grid-template-columns:1fr 1fr;">
+        <div class="field-group"><label>Horario</label><input id="m-hor" value="08:00 – 13:00" /></div>
+        <div class="field-group"><label>Cupos Máximos</label><input id="m-cup" type="number" value="12" /></div>
+      </div>
+      <div class="privacy-note" style="margin-bottom:0;">
+        Al publicar, los cupos se habilitan en recepción y se sincronizan automáticamente al Gmail conectado del especialista sin exponer datos de pacientes.
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal('visit-modal')">Cancelar</button>
+        <button class="btn btn-purple" onclick="saveVisit()">Publicar Jornada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Error MUV -->
+  <div id="error-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Detalle de Rechazo MUV — Factura CLIN10448</h3>
+        <button class="btn btn-sm" onclick="closeModal('error-modal')">✕</button>
+      </div>
+      <div class="allergy-banner" style="font-weight:500;">
+        <strong>Regla RVC014 (Rechazo automático Res. 948/2026):</strong> El campo <code>codDiagnosticoPrincipalCIE11</code> es obligatorio para esta consulta y se envió vacío.
+      </div>
+      <p style="font-size:13px; color:#334155;">
+        <strong>Cómo corregirlo sin anular la factura DIAN:</strong> El sistema generará una corrección en el JSON RIPS (o <strong>Nota de Ajuste RS</strong>) asignando el código CIE-11 equivalente y reencolará únicamente esta factura hacia el MUV.
+      </p>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal('error-modal')">Cerrar</button>
+        <button class="btn btn-primary" onclick="closeModal('error-modal'); showToast('Factura CLIN10448 corregida y reencolada al MUV con éxito.')">Aplicar Corrección y Reenviar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nota Aclaratoria -->
+  <div id="addendum-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Agregar Nota Aclaratoria (Res. 1995/1999)</h3>
+        <button class="btn btn-sm" onclick="closeModal('addendum-modal')">✕</button>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
+        La evolución original es inmutable. Esta nota se anexará con fecha, hora y autor preservando íntegro el registro firmado.
+      </p>
+      <div class="field-group">
+        <label>Texto de la Nota Aclaratoria</label>
+        <textarea id="m-addendum" placeholder="Ej. Se aclara que la paciente reporta control domiciliario de presión arterial en rango normal..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal('addendum-modal')">Cancelar</button>
+        <button class="btn btn-purple" onclick="saveAddendum()">Guardar Nota Aclaratoria</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function switchView(viewId, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + viewId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function openVisitModal() { document.getElementById('visit-modal').classList.add('open'); }
+    function openErrorModal() { document.getElementById('error-modal').classList.add('open'); }
+    function openAddendumModal() { document.getElementById('addendum-modal').classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function saveVisit() {
+      const esp = document.getElementById('m-esp').value;
+      const rec = document.getElementById('m-rec').value;
+      const hor = document.getElementById('m-hor').value;
+      const cup = document.getElementById('m-cup').value;
+      const div = document.createElement('div');
+      div.className = 'slot-item visitor';
+      div.innerHTML = `<div><div class="slot-time">${rec}</div><strong>${esp}</strong><div class="slot-meta">${hor} · 0/${cup} cupos reservados · Nueva jornada</div><div style="margin-top:6px;"><span class="badge badge-success">✓ Gmail Sync</span> <span class="badge badge-info">Publicada</span></div></div>`;
+      document.getElementById('visitor-list').prepend(div);
+      closeModal('visit-modal');
+      showToast('Jornada recurrente publicada y sincronizada con Google Calendar.');
+    }
+
+    function signEncounter() {
+      ['f-pa','f-fc','f-peso','f-s','f-o','f-dx','f-p','f-cups','f-fin'].forEach(id => {
+        document.getElementById(id).disabled = true;
+      });
+      const badge = document.getElementById('hce-status-badge');
+      badge.className = 'badge badge-success';
+      badge.textContent = '🔒 Firmada e Inmutable (Res. 1995/1999)';
+      document.getElementById('btn-sign-hce').style.display = 'none';
+      document.getElementById('btn-addendum').style.display = 'inline-flex';
+      const hashBox = document.getElementById('hash-box');
+      hashBox.style.display = 'block';
+      hashBox.innerHTML = '<strong>Integridad Criptográfica Confirmada:</strong><br>SHA-256: <code>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</code> · Firmado: 21-Dic-2026 08:19 COT';
+      showToast('Atención firmada e inmutable. Borrador JSON RIPS pre-generado en segundo plano.');
+    }
+
+    function saveAddendum() {
+      const txt = document.getElementById('m-addendum').value.trim();
+      if (!txt) return;
+      const box = document.createElement('div');
+      box.style.cssText = 'background:#faf5ff;border:1px solid #ddd6fe;padding:10px;border-radius:8px;font-size:12.5px;margin-top:8px;';
+      box.innerHTML = `<strong>Nota Aclaratoria (21-Dic-2026 · Dra. Laura Gómez):</strong><p style="margin-top:4px;">${txt}</p>`;
+      document.getElementById('addenda-container').appendChild(box);
+      document.getElementById('m-addendum').value = '';
+      closeModal('addendum-modal');
+      showToast('Nota aclaratoria registrada con sello de tiempo inmutable.');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3600);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        showToast('Atajo Ctrl+K activado: búsqueda global de pacientes, citas y catálogos CIE/CUPS.');
+      }
+    });
+  </script>
+</body>
+</html>
