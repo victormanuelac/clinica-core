@@ -25,6 +25,7 @@
         "tailwindcss-development",
         "blaze-optimize",
         "laravel-permission-development",
-        "spatie-laravel-php-standards"
+        "spatie-laravel-php-standards",
+        "unslop"
     ]
 }
