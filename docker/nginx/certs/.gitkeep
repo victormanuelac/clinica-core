@@ -1,0 +1,2 @@
+# Coloque aquí origin.crt y origin.key solo localmente en staging si no usa TLS_CERTS_DIR externo.
+# Los archivos *.crt, *.key y *.pem están excluidos de git en .gitignore.

@@ -1,0 +1,242 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Patients\RegisterPatientAction;
+use App\Actions\Patients\UpdatePatientAction;
+use App\Enums\AffiliationRegime;
+use App\Enums\BiologicalSex;
+use App\Enums\ColombianDocumentType;
+use App\Models\Patient;
+use App\Models\User;
+use App\Support\ColombianId\ColombianIdParser;
+use App\Support\Tenancy\TenantContext;
+use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+return new #[Title('Pacientes')] class extends Component
+{
+    public string $searchDocument = '';
+
+    public string $scanPayload = '';
+
+    public ?string $scanError = null;
+
+    public bool $showCreateForm = false;
+
+    public ?int $editingPatientId = null;
+
+    public string $document_type = 'CC';
+
+    public string $document_number = '';
+
+    public string $first_name = '';
+
+    public string $last_name = '';
+
+    public string $birth_date = '';
+
+    public string $biological_sex = 'F';
+
+    public string $phone = '';
+
+    public string $email = '';
+
+    public string $eps_code = '';
+
+    public string $affiliation_regime = 'contributivo';
+
+    public string $allergies = '';
+
+    public bool $habeas_data_accepted = false;
+
+    public function mount(): void
+    {
+        $this->authorize('viewAny', Patient::class);
+    }
+
+    public function interpretScan(ColombianIdParser $parser): void
+    {
+        $this->authorize('create', Patient::class);
+        $this->scanError = null;
+
+        $parsed = $parser->parse($this->scanPayload);
+
+        if ($parsed === null) {
+            $this->scanError = 'No fue posible interpretar el código de la cédula. Verifique el lector o ingrese los datos manualmente.';
+
+            return;
+        }
+
+        $this->document_type = $parsed->documentType->value;
+        $this->document_number = $parsed->documentNumber;
+        $this->first_name = $parsed->firstName;
+        $this->last_name = $parsed->lastName;
+        $this->birth_date = $parsed->birthDate ?? '';
+        $this->biological_sex = $parsed->biologicalSex !== null
+            ? $parsed->biologicalSex->value
+            : $this->biological_sex;
+        $this->showCreateForm = true;
+        $this->scanPayload = '';
+    }
+
+    public function startEdit(int $patientId): void
+    {
+        $patient = Patient::query()->findOrFail($patientId);
+        $this->authorize('update', $patient);
+
+        $this->editingPatientId = $patient->id;
+        $this->document_type = $patient->document_type->value;
+        $this->document_number = $patient->document_number_encrypted;
+        $this->first_name = $patient->first_name_encrypted;
+        $this->last_name = $patient->last_name_encrypted;
+        $this->birth_date = $patient->birth_date->toDateString();
+        $this->biological_sex = $patient->biological_sex->value;
+        $this->phone = $patient->phone_encrypted ?? '';
+        $this->email = $patient->email_encrypted ?? '';
+        $this->eps_code = $patient->eps_code ?? '';
+        $this->affiliation_regime = $patient->affiliation_regime !== null
+            ? $patient->affiliation_regime->value
+            : 'contributivo';
+        $this->allergies = $patient->allergies_encrypted ?? '';
+        $this->habeas_data_accepted = $patient->habeas_data_accepted_at !== null;
+        $this->showCreateForm = true;
+    }
+
+    public function cancelForm(): void
+    {
+        $this->reset([
+            'editingPatientId',
+            'document_number',
+            'first_name',
+            'last_name',
+            'birth_date',
+            'phone',
+            'email',
+            'eps_code',
+            'allergies',
+            'habeas_data_accepted',
+            'showCreateForm',
+        ]);
+        $this->resetValidation();
+    }
+
+    public function registerPatient(RegisterPatientAction $registerAction, UpdatePatientAction $updateAction): void
+    {
+        $existing = $this->editingPatientId !== null ? Patient::query()->findOrFail($this->editingPatientId) : null;
+
+        if ($existing instanceof Patient) {
+            $this->authorize('update', $existing);
+        } else {
+            $this->authorize('create', Patient::class);
+        }
+
+        $rules = [
+            'document_type' => ['required', Rule::enum(ColombianDocumentType::class)],
+            'document_number' => ['required', 'string', 'max:32'],
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
+            'birth_date' => ['required', 'date', 'before_or_equal:today'],
+            'biological_sex' => ['required', Rule::enum(BiologicalSex::class)],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'email' => ['nullable', 'email', 'max:160'],
+            'eps_code' => ['nullable', 'string', 'max:20'],
+            'affiliation_regime' => ['nullable', Rule::enum(AffiliationRegime::class)],
+            'allergies' => ['nullable', 'string', 'max:500'],
+        ];
+
+        if (! $existing instanceof Patient) {
+            $rules['habeas_data_accepted'] = ['accepted'];
+        }
+
+        $validated = $this->validate($rules, [
+            'habeas_data_accepted.accepted' => 'Debe confirmar la autorización de tratamiento de datos (Ley 1581 de 2012).',
+        ]);
+
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $payload = [
+            'document_type' => $validated['document_type'],
+            'document_number' => $validated['document_number'],
+            'first_name' => $validated['first_name'],
+            'last_name' => $validated['last_name'],
+            'birth_date' => $validated['birth_date'],
+            'biological_sex' => $validated['biological_sex'],
+            'phone' => $validated['phone'] ?? null,
+            'email' => $validated['email'] ?? null,
+            'eps_code' => $validated['eps_code'] ?? null,
+            'affiliation_regime' => $validated['affiliation_regime'] ?? null,
+            'allergies' => $validated['allergies'] ?? null,
+        ];
+
+        if ($existing instanceof Patient) {
+            $updateAction->handle($existing, $payload, $user);
+            $toastMessage = 'Datos del paciente actualizados.';
+        } else {
+            $registerAction->handle([...$payload, 'habeas_data_accepted' => true], $user);
+            $toastMessage = 'Paciente registrado correctamente.';
+        }
+
+        $this->cancelForm();
+
+        Flux::toast(variant: 'success', text: $toastMessage);
+    }
+
+    /**
+     * @return Collection<int, Patient>
+     */
+    #[Computed]
+    public function patients(): Collection
+    {
+        $tenantId = app(TenantContext::class)->id();
+
+        if ($tenantId === null) {
+            return new Collection;
+        }
+
+        $query = Patient::query()->latest('id');
+        $cleanDoc = Patient::normalizeDocumentNumber($this->searchDocument);
+
+        if ($cleanDoc !== '') {
+            $query->findByDocument($tenantId, $cleanDoc);
+        }
+
+        return $query->limit(50)->get();
+    }
+
+    /**
+     * @return array<int, ColombianDocumentType>
+     */
+    #[Computed]
+    public function documentTypes(): array
+    {
+        return ColombianDocumentType::cases();
+    }
+
+    /**
+     * @return array<int, BiologicalSex>
+     */
+    #[Computed]
+    public function biologicalSexes(): array
+    {
+        return BiologicalSex::cases();
+    }
+
+    /**
+     * @return array<int, AffiliationRegime>
+     */
+    #[Computed]
+    public function affiliationRegimes(): array
+    {
+        return AffiliationRegime::cases();
+    }
+};

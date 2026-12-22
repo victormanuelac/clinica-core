@@ -6,44 +6,94 @@
 @source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
 @source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
 
-    --color-zinc-50: #fafafa;
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #e5e5e5;
-    --color-zinc-300: #d4d4d4;
-    --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    /* Stark Sand — Base */
+    --color-stark-bg: #F5F0EA;
+    --color-stark-surface: #FDFAF6;
+    --color-stark-surface2: #EDE8E0;
+    --color-stark-dark: #1C1008;
+    --color-stark-text: #2C2416;
+    --color-stark-muted: #6F6457;
+    --color-stark-border: #C9BFB0;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
-    --color-accent-foreground: var(--color-white);
-}
+    /* Stark Sand — Acción y acento */
+    --color-stark-brand: #C2410C;
+    --color-stark-primary-l: #EA580C;
+    --color-stark-secondary: #4D7C0F;
+    --color-stark-accent: #B45309;
+    --color-stark-accent-bg: #FEF3C7;
+    --color-stark-warning: #F4A261;
+    --color-marca-clinica: #C2410C;
 
-@layer theme {
-    .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
-    }
+    /* Stark Sand — Semánticos */
+    --color-stark-success: #4D7C0F;
+    --color-stark-success-bg: #ECFCCB;
+    --color-stark-success-br: #A3E635;
+    --color-stark-danger: #B91C1C;
+    --color-stark-danger-bg: #FEE2E2;
+    --color-stark-danger-br: #FCA5A5;
+    --color-stark-info: #1D4ED8;
+    --color-stark-info-bg: #DBEAFE;
+    --color-stark-info-br: #93C5FD;
+    --color-stark-alt: #6B21A8;
+    --color-stark-alt-bg: #F3E8FF;
+    --color-stark-alt-br: #D8B4FE;
+
+    /* Sombras duras sin desenfoque */
+    --shadow-brutal-sm: 2px 2px 0 #1C1008;
+    --shadow-brutal: 3px 3px 0 #1C1008;
+    --shadow-brutal-btn: 4px 4px 0 #1C1008;
+    --shadow-brutal-lg: 5px 5px 0 #1C1008;
+    --shadow-brutal-top: 0 -3px 0 #1C1008;
+    --shadow-brutal-accent: 4px 4px 0 #B45309;
+
+    /* Animación viva discreta */
+    --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
+    /* Alinear átomos Flux UI Free a la rampa cálida Stark Sand */
+    --color-zinc-50: #FDFAF6;
+    --color-zinc-100: #F5F0EA;
+    --color-zinc-200: #EDE8E0;
+    --color-zinc-300: #C9BFB0;
+    --color-zinc-400: #9B8F80;
+    --color-zinc-500: #6F6457;
+    --color-zinc-600: #524738;
+    --color-zinc-700: #3D3222;
+    --color-zinc-800: #2C2416;
+    --color-zinc-900: #1C1008;
+    --color-zinc-950: #1C1008;
+
+    --color-accent: var(--color-stark-brand);
+    --color-accent-content: var(--color-stark-brand);
+    --color-accent-foreground: var(--color-stark-surface);
 }
 
 @layer base {
+    html {
+        color-scheme: light;
+        background-color: var(--color-stark-bg);
+        color: var(--color-stark-text);
+    }
+
+    body {
+        background-color: var(--color-stark-bg);
+        color: var(--color-stark-text);
+    }
+
+    ::selection {
+        background-color: var(--color-stark-brand);
+        color: var(--color-stark-surface);
+    }
 
     *,
     ::after,
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--color-stark-border, currentColor);
     }
 }
 
@@ -52,15 +102,45 @@
 }
 
 [data-flux-label] {
-    @apply  !mb-0 !leading-tight;
+    @apply !mb-0 !leading-tight font-medium text-stark-text;
 }
 
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
+input:focus-visible[data-flux-control],
+textarea:focus-visible[data-flux-control],
+select:focus-visible[data-flux-control],
+button:focus-visible[data-flux-control] {
+    @apply outline-hidden ring-2 ring-stark-dark ring-offset-2 ring-offset-stark-bg;
 }
 
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
+/* Patrones de rayas para agenda (especialistas visitantes y bloqueos: el color nunca va solo) */
+.schedule-stripes {
+    /* unslop-anything-ignore slop-gradient */
+    background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(107, 33, 168, 0.08) 6px,
+        rgba(107, 33, 168, 0.08) 12px
+    );
+}
+
+.schedule-block-stripes {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(28, 16, 8, 0.07) 6px,
+        rgba(28, 16, 8, 0.07) 12px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

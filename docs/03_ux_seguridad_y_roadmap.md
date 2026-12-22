@@ -17,6 +17,7 @@ Los sistemas hospitalarios tradicionales fracasan en clínicas pequeñas y media
 4. **Operación por Teclado (`Ctrl + K`):** Paleta de comandos global para buscar pacientes por cédula/nombre, saltar a la agenda de un especialista visitante o consultar códigos CUPS sin soltar el teclado.
 5. **Lectura Rápida de Cédula Colombiana:** Soporte para lectura de código de barras **PDF417** y **QR de Cédula Digital** en recepción para registrar pacientes en 1 segundo sin errores tipográficos que después generen rechazos en el MUV.
 6. **Traductor de Errores MUV a Lenguaje Humano:** Cuando el Ministerio devuelve un rechazo (ej. regla `RVC014`), la interfaz no muestra un JSON crudo; señala exactamente qué campo falta, en qué sección está y ofrece un botón directo **"Corregir y reenviar"**.
+7. **Identidad Visual Unificada (Stark Sand):** La interfaz adopta el sistema de diseño **Stark Sand** (`docs/09_sistema_diseno_stark_sand.md`, compartido con Fluvia ERP): paleta cálida arena/crema en modo claro único de alto contraste (sin modo oscuro), bordes definidos (`#1C1008`), tipografía `Space Grotesk` + `Figtree` y componentes `<x-stark-*>` para reducir fatiga visual en jornadas clínicas prolongadas.
 
 ---
 

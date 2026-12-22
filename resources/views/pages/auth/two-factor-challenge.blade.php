@@ -1,7 +1,7 @@
 <x-layouts::auth :title="__('Two-factor authentication')">
     <div class="flex flex-col gap-6">
         <div
-            class="relative w-full h-auto"
+            class="relative h-auto w-full"
             x-cloak
             x-data="{
                 showRecoveryInput: @js($errors->has('recovery_code')),
@@ -48,7 +48,7 @@
 
                 <div class="space-y-5 text-center">
                     <div x-show="!showRecoveryInput">
-                        <div class="flex items-center justify-center my-5" x-ref="otp">
+                        <div class="my-5 flex items-center justify-center" x-ref="otp">
                             <flux:otp
                                 x-model="code"
                                 length="6"
@@ -56,7 +56,7 @@
                                 label="OTP Code"
                                 label:sr-only
                                 class="mx-auto"
-                             />
+                            />
                         </div>
                     </div>
 
@@ -73,27 +73,27 @@
                         </div>
 
                         @error('recovery_code')
-                            <flux:text color="red">
+                            <p class="text-sm font-medium text-stark-danger">
                                 {{ $message }}
-                            </flux:text>
+                            </p>
                         @enderror
                     </div>
 
-                    <flux:button
-                        variant="primary"
-                        type="submit"
-                        class="w-full"
-                    >
+                    <x-stark-button variant="brand" type="submit" class="w-full">
                         {{ __('Continue') }}
-                    </flux:button>
+                    </x-stark-button>
                 </div>
 
-                <div class="mt-5 space-x-0.5 text-sm leading-5 text-center">
-                    <span class="opacity-50">{{ __('or you can') }}</span>
-                    <div class="inline font-medium underline cursor-pointer opacity-80">
-                        <span x-show="!showRecoveryInput" @click="toggleInput()">{{ __('login using a recovery code') }}</span>
-                        <span x-show="showRecoveryInput" @click="toggleInput()">{{ __('login using an authentication code') }}</span>
-                    </div>
+                <div class="mt-5 flex items-center justify-center gap-1 text-sm leading-5">
+                    <span class="text-stark-muted">{{ __('or you can') }}</span>
+                    <button
+                        type="button"
+                        @click="toggleInput()"
+                        class="cursor-pointer font-medium text-stark-brand underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark rounded-xs"
+                    >
+                        <span x-show="!showRecoveryInput">{{ __('login using a recovery code') }}</span>
+                        <span x-show="showRecoveryInput">{{ __('login using an authentication code') }}</span>
+                    </button>
                 </div>
             </form>
         </div>

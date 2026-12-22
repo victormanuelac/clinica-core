@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Tenant;
 use Spatie\Permission\DefaultTeamResolver;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -35,7 +36,7 @@ return [
          * Eloquent model should be used to retrieve your teams. Of course, it
          * is often just the "Team" model but you may use whatever you like.
          */
-        'team' => null,
+        'team' => Tenant::class,
 
         /*
          * When using the "HasAssignedModels" trait and passing raw IDs to
@@ -109,7 +110,7 @@ return [
          * Nombre de la llave foránea para aislar roles/permisos por clínica.
          */
 
-        'team_foreign_key' => 'team_id',
+        'team_foreign_key' => 'tenant_id',
     ],
 
     /*

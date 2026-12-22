@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+SHARED_NET="dev_shared_net"
+SHARED_COMPOSE="docker/shared/docker-compose.shared.yml"
+DEV_COMPOSE="docker-compose.dev.yml"
+SHARED_OVERRIDE="docker-compose.dev.shared.yml"
+SOURCE_ENV=".env.dev"
+RUNTIME_ENV=".env.dev.shared"
+
+if [ ! -f "$SOURCE_ENV" ]; then
+    cp .env.dev.example "$SOURCE_ENV"
+    echo "[INFO] Creado $SOURCE_ENV desde .env.dev.example"
+fi
+
+if grep -Eq '^APP_KEY=$' "$SOURCE_ENV"; then
+    GENERATED_KEY="base64:$(head -c 32 /dev/urandom | base64 -w0 2>/dev/null || base64)"
+    sed -i "s|^APP_KEY=$|APP_KEY=${GENERATED_KEY}|" "$SOURCE_ENV"
+    echo "[INFO] Generada APP_KEY en $SOURCE_ENV"
+fi
+
+if ! docker network inspect "$SHARED_NET" >/dev/null 2>&1; then
+    docker network create "$SHARED_NET" >/dev/null
+    echo "[INFO] Red compartida $SHARED_NET creada"
+fi
+
+# Apagar únicamente copias standalone locales de clinica-dev para evitar doble consumo o colisión de puertos
+docker compose -f "$DEV_COMPOSE" stop db redis mailpit >/dev/null 2>&1 || true
+docker compose -f "$DEV_COMPOSE" rm -f db redis mailpit >/dev/null 2>&1 || true
+
+connect_with_alias() {
+    local container="$1"
+    local alias_name="$2"
+    local attached_nets
+    attached_nets="$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$container")"
+    if [[ " $attached_nets " != *" $SHARED_NET "* ]]; then
+        docker network connect --alias "$alias_name" "$SHARED_NET" "$container"
+        echo "[SHARED] Conectado $container -> $SHARED_NET (alias $alias_name)"
+    fi
+}
+
+upsert_env() {
+    local file="$1"
+    local key="$2"
+    local value="$3"
+    if grep -Eq "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '\n%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+# 1. Redis compartido: reutilizar si ya hay uno activo en :6379 (ej. fluvia-dev-redis o dev-shared-redis)
+EXISTING_REDIS="$(docker ps --filter "status=running" --format '{{.Names}}\t{{.Image}}\t{{.Ports}}' \
+    | awk -F'\t' '$1 !~ /^clinica-dev-redis/ && ($3 ~ /:6379->6379/ || $1 == "dev-shared-redis") {print $1; exit}')"
+
+RESOLVED_REDIS_PASSWORD="null"
+if [ -n "$EXISTING_REDIS" ]; then
+    echo "[SHARED] Reutilizando Redis existente: $EXISTING_REDIS"
+    connect_with_alias "$EXISTING_REDIS" "shared-redis"
+
+    REDIS_ARGS="$(docker inspect -f '{{json .Config.Cmd}} {{json .Args}}' "$EXISTING_REDIS")"
+    REDIS_ENV_PASS="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$EXISTING_REDIS" \
+        | awk -F'=' '$1=="SHARED_REDIS_PASSWORD" || $1=="REDIS_PASSWORD" {print $2; exit}')"
+
+    if [[ "$REDIS_ARGS" == *"requirepass"* ]] && [ -n "$REDIS_ENV_PASS" ]; then
+        RESOLVED_REDIS_PASSWORD="$REDIS_ENV_PASS"
+    fi
+else
+    echo "[SHARED] No hay Redis activo en :6379; iniciando dev-shared-redis..."
+    docker compose -f "$SHARED_COMPOSE" up -d --wait shared-redis
+    RESOLVED_REDIS_PASSWORD="${SHARED_REDIS_PASSWORD:-clinica_shared_redis}"
+fi
+
+# 2. Mailpit compartido: reutilizar si ya hay uno activo en :8025/:1025
+EXISTING_MAILPIT="$(docker ps --filter "status=running" --format '{{.Names}}\t{{.Image}}\t{{.Ports}}' \
+    | awk -F'\t' '$1 !~ /^clinica-dev-mailpit/ && ($3 ~ /:8025->8025/ || $2 ~ /mailpit/ || $1 == "dev-shared-mailpit") {print $1; exit}')"
+
+if [ -n "$EXISTING_MAILPIT" ]; then
+    echo "[SHARED] Reutilizando Mailpit existente: $EXISTING_MAILPIT"
+    connect_with_alias "$EXISTING_MAILPIT" "shared-mailpit"
+else
+    echo "[SHARED] No hay Mailpit activo; iniciando dev-shared-mailpit..."
+    docker compose -f "$SHARED_COMPOSE" up -d --wait shared-mailpit
+fi
+
+# 3. MySQL 8.4 compartido: SOLO reutiliza contenedores mysql:8.4 (nunca mariadb de Fluvia)
+EXISTING_MYSQL84="$(docker ps --filter "status=running" --format '{{.Names}}\t{{.Image}}\t{{.Ports}}' \
+    | awk -F'\t' '$1 !~ /^clinica-dev-db/ && $2 ~ /^mysql:8\.4/ && ($3 ~ /:3308->3306/ || $1 == "dev-shared-mysql84") {print $1; exit}')"
+
+if [ -n "$EXISTING_MYSQL84" ]; then
+    echo "[SHARED] Reutilizando MySQL 8.4 existente: $EXISTING_MYSQL84"
+    connect_with_alias "$EXISTING_MYSQL84" "shared-mysql84"
+    MYSQL_CONTAINER="$EXISTING_MYSQL84"
+else
+    echo "[SHARED] No hay MySQL 8.4 compartido activo; iniciando dev-shared-mysql84..."
+    docker compose -f "$SHARED_COMPOSE" up -d --wait shared-mysql84
+    MYSQL_CONTAINER="dev-shared-mysql84"
+fi
+
+# Garantizar base de datos y usuario propios de clinica-app dentro del MySQL 8.4 compartido
+DB_NAME="$(grep -E '^DB_DATABASE=' "$SOURCE_ENV" | head -n1 | cut -d'=' -f2- || echo clinica_dev)"
+DB_USER="$(grep -E '^DB_USERNAME=' "$SOURCE_ENV" | head -n1 | cut -d'=' -f2- || echo clinica)"
+DB_PASS="$(grep -E '^DB_PASSWORD=' "$SOURCE_ENV" | head -n1 | cut -d'=' -f2- || echo clinica_dev_secret)"
+MYSQL_ROOT_PASS="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$MYSQL_CONTAINER" \
+    | awk -F'=' '$1=="MYSQL_ROOT_PASSWORD" {print $2; exit}')"
+MYSQL_ROOT_PASS="${MYSQL_ROOT_PASS:-clinica_shared_root}"
+
+docker exec -i "$MYSQL_CONTAINER" sh -c "MYSQL_PWD=\"${MYSQL_ROOT_PASS}\" mysql -u root" <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASS}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%';
+FLUSH PRIVILEGES;
+SQL
+
+# 4. Generar .env.dev.shared con aislamiento lógico en Redis y DB propia
+cp "$SOURCE_ENV" "$RUNTIME_ENV"
+upsert_env "$RUNTIME_ENV" "DB_HOST" "shared-mysql84"
+upsert_env "$RUNTIME_ENV" "DB_PORT" "3306"
+upsert_env "$RUNTIME_ENV" "REDIS_HOST" "shared-redis"
+upsert_env "$RUNTIME_ENV" "REDIS_PORT" "6379"
+upsert_env "$RUNTIME_ENV" "REDIS_PASSWORD" "$RESOLVED_REDIS_PASSWORD"
+upsert_env "$RUNTIME_ENV" "REDIS_DB" "2"
+upsert_env "$RUNTIME_ENV" "REDIS_CACHE_DB" "3"
+upsert_env "$RUNTIME_ENV" "REDIS_PREFIX" "clinica_dev_database_"
+upsert_env "$RUNTIME_ENV" "HORIZON_PREFIX" "clinica_dev_horizon:"
+upsert_env "$RUNTIME_ENV" "MAIL_HOST" "shared-mailpit"
+upsert_env "$RUNTIME_ENV" "MAIL_PORT" "1025"
+
+# 5. Levantar únicamente servicios propios de la aplicación (app, horizon, nginx, vite)
+docker compose -f "$DEV_COMPOSE" -f "$SHARED_OVERRIDE" up -d --wait --remove-orphans
+
+echo "[OK] clinica-dev iniciado en modo recursos compartidos."
+echo "     App:     http://demo.clinica.local:${APP_PORT:-8090}"
+echo "     Mailpit: http://127.0.0.1:${SHARED_MAILPIT_UI_PORT:-8025}"

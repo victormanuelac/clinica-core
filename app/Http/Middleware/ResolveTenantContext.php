@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\Tenancy\TenantContext;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+class ResolveTenantContext
+{
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+    ) {}
+
+    public function handle(Request $request, Closure $next, string $mode = 'optional'): Response
+    {
+        $host = Str::lower($request->getHost());
+        /** @var array<int, string> $centralDomains */
+        $centralDomains = array_map(
+            static fn (string $domain): string => Str::lower($domain),
+            (array) config('tenancy.central_domains', ['localhost', '127.0.0.1']),
+        );
+
+        if (in_array($host, $centralDomains, true)) {
+            $this->tenantContext->clear();
+
+            if ($mode === 'required') {
+                abort(404);
+            }
+
+            return $next($request);
+        }
+
+        $subdomain = $this->extractSubdomain($host);
+
+        if ($subdomain === null) {
+            $this->tenantContext->clear();
+            abort(404);
+        }
+
+        $tenant = Tenant::query()
+            ->active()
+            ->where('subdomain', $subdomain)
+            ->first();
+
+        if (! $tenant instanceof Tenant) {
+            $this->tenantContext->clear();
+            abort(404);
+        }
+
+        $this->tenantContext->set($tenant);
+
+        $user = $request->user();
+
+        if ($user instanceof User) {
+            if (! $user->belongsToTenant($tenant)) {
+                abort(403);
+            }
+
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
+
+        return $next($request);
+    }
+
+    private function extractSubdomain(string $host): ?string
+    {
+        $baseDomain = Str::lower((string) config('tenancy.base_domain', 'localhost'));
+        $suffix = '.'.$baseDomain;
+
+        if (! str_ends_with($host, $suffix)) {
+            return null;
+        }
+
+        $candidate = Str::beforeLast($host, $suffix);
+
+        if ($candidate === '' || str_contains($candidate, '.')) {
+            return null;
+        }
+
+        return $candidate;
+    }
+}

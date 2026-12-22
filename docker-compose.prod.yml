@@ -1,0 +1,181 @@
+name: clinica-prod
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/8.5/Dockerfile
+      target: prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - prod-storage-data:/var/www/html/storage/app
+      - prod-logs-data:/var/www/html/storage/logs
+    cpus: 2.0
+    mem_limit: 1024m
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "php", "-r", "$$s = @fsockopen('127.0.0.1', 9000, $$e, $$m, 2); exit($$s ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - clinica_edge
+      - clinica_internal
+
+  horizon:
+    build:
+      context: .
+      dockerfile: docker/8.5/Dockerfile
+      target: prod
+    restart: unless-stopped
+    command: ["horizon"]
+    env_file:
+      - .env
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - prod-storage-data:/var/www/html/storage/app
+      - prod-logs-data:/var/www/html/storage/logs
+    cpus: 1.5
+    mem_limit: 768m
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "php /var/www/html/artisan horizon:status | grep -qi running"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - clinica_internal
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/8.5/Dockerfile
+      target: nginx-static
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/conf.d/00-rate-limit.conf:/etc/nginx/conf.d/00-rate-limit.conf:ro
+      - ./docker/nginx/snippets/security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro
+      - ${TLS_CERTS_DIR:-/opt/clinica/certs}:/etc/nginx/certs:ro
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - clinica_edge
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      MYSQL_USER: ${DB_USERNAME:?DB_USERNAME is required}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+    volumes:
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/99-clinica.cnf:ro
+      - prod-db-data:/var/lib/mysql
+    cpus: 2.0
+    mem_limit: 1536m
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - clinica_internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - prod-redis-data:/data
+    cpus: 0.5
+    mem_limit: 384m
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinica_internal
+
+volumes:
+  prod-db-data:
+  prod-redis-data:
+  prod-storage-data:
+  prod-logs-data:
+
+networks:
+  clinica_edge:
+    driver: bridge
+  clinica_internal:
+    driver: bridge
+    internal: true

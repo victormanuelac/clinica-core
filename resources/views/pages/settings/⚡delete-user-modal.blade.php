@@ -37,14 +37,14 @@ new class extends Component {
 
         <flux:input wire:model="password" :label="__('Password')" type="password" viewable />
 
-        <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+        <div class="flex justify-end gap-3">
             <flux:modal.close>
-                <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                <x-stark-button variant="white">{{ __('Cancel') }}</x-stark-button>
             </flux:modal.close>
 
-            <flux:button variant="danger" type="submit" data-test="confirm-delete-user-button">
+            <x-stark-button variant="danger" type="submit" data-test="confirm-delete-user-button">
                 {{ __('Delete account') }}
-            </flux:button>
+            </x-stark-button>
         </div>
     </form>
 </flux:modal>

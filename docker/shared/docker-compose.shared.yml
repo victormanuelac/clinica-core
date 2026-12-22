@@ -1,0 +1,85 @@
+name: dev-shared-infra
+
+services:
+  shared-redis:
+    image: redis:7-alpine
+    container_name: dev-shared-redis
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass \"$$SHARED_REDIS_PASSWORD\""]
+    environment:
+      SHARED_REDIS_PASSWORD: ${SHARED_REDIS_PASSWORD:-clinica_shared_redis}
+    ports:
+      - "127.0.0.1:${SHARED_REDIS_PORT:-6379}:6379"
+    volumes:
+      - shared-redis-data:/data
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$SHARED_REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      dev_shared_net:
+        aliases:
+          - shared-redis
+
+  shared-mailpit:
+    image: axllent/mailpit:v1.24
+    container_name: dev-shared-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SHARED_MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${SHARED_MAILPIT_SMTP_PORT:-1025}:1025"
+    cpus: 0.25
+    mem_limit: 128m
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8025/api/v1/info"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      dev_shared_net:
+        aliases:
+          - shared-mailpit
+
+  shared-mysql84:
+    image: mysql:8.4
+    container_name: dev-shared-mysql84
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SHARED_MYSQL84_ROOT_PASSWORD:-clinica_shared_root}
+    ports:
+      - "127.0.0.1:${SHARED_MYSQL84_PORT:-3308}:3306"
+    volumes:
+      - ../mysql/my.cnf:/etc/mysql/conf.d/99-clinica.cnf:ro
+      - shared-mysql84-data:/var/lib/mysql
+    cpus: 1.5
+    mem_limit: 1024m
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      dev_shared_net:
+        aliases:
+          - shared-mysql84
+
+volumes:
+  shared-redis-data:
+  shared-mysql84-data:
+
+networks:
+  dev_shared_net:
+    external: true
+    name: dev_shared_net

@@ -35,4 +35,31 @@ return [
         ],
     ],
 
+    'google_calendar' => [
+        'driver' => env('GOOGLE_CALENDAR_DRIVER', 'null'),
+        'client_id' => env('GOOGLE_CALENDAR_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CALENDAR_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_CALENDAR_REDIRECT_URI'),
+    ],
+
+    'fluvia' => [
+        'driver' => env('FLUVIA_ERP_DRIVER', 'null'),
+        'webhook_tolerance_seconds' => (int) env('FLUVIA_WEBHOOK_TOLERANCE_SECONDS', 300),
+    ],
+
+    'dian' => [
+        'driver' => env('DIAN_FEV_DRIVER', 'null'),
+        'base_url' => env('DIAN_FEV_BASE_URL', ''),
+        'token' => env('DIAN_FEV_TOKEN', ''),
+        'invoice_prefix' => env('DIAN_FEV_PREFIX', 'CLIN'),
+        'timeout_seconds' => (int) env('DIAN_FEV_TIMEOUT_SECONDS', 15),
+    ],
+
+    'muv' => [
+        'driver' => env('MUV_RIPS_DRIVER', 'null'),
+        'base_url' => env('MUV_RIPS_BASE_URL', ''),
+        'token' => env('MUV_RIPS_TOKEN', ''),
+        'timeout_seconds' => (int) env('MUV_RIPS_TIMEOUT_SECONDS', 20),
+    ],
+
 ];

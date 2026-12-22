@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Enums\ClinicPermission;
+use App\Models\Appointment;
+use App\Models\User;
+
+class AppointmentPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->can(ClinicPermission::AppointmentsView->value);
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->can(ClinicPermission::AppointmentsManage->value);
+    }
+
+    public function update(User $user, Appointment $appointment): bool
+    {
+        return $user->can(ClinicPermission::AppointmentsManage->value);
+    }
+}

@@ -1,8 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Contracts\Clinical\ClinicalDocumentPdfRendererInterface;
+use App\Contracts\Integrations\FluviaClientInterface;
+use App\Contracts\Integrations\GoogleCalendarClientInterface;
+use App\Contracts\Rips\DianHealthInvoiceClientInterface;
+use App\Contracts\Rips\MuvClientInterface;
+use App\Services\Clinical\SimpleClinicalPdfRenderer;
+use App\Services\Integrations\HttpFluviaClient;
+use App\Services\Integrations\HttpGoogleCalendarClient;
+use App\Services\Integrations\NullFluviaClient;
+use App\Services\Integrations\NullGoogleCalendarClient;
+use App\Services\Rips\HttpDianHealthInvoiceClient;
+use App\Services\Rips\HttpMuvClient;
+use App\Services\Rips\NullDianHealthInvoiceClient;
+use App\Services\Rips\NullMuvClient;
+use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +33,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(TenantContext::class);
+        $this->app->bind(ClinicalDocumentPdfRendererInterface::class, SimpleClinicalPdfRenderer::class);
+        $this->app->bind(GoogleCalendarClientInterface::class, function ($app): GoogleCalendarClientInterface {
+            return config('services.google_calendar.driver') === 'http'
+                ? $app->make(HttpGoogleCalendarClient::class)
+                : $app->make(NullGoogleCalendarClient::class);
+        });
+        $this->app->bind(FluviaClientInterface::class, function ($app): FluviaClientInterface {
+            return config('services.fluvia.driver') === 'http'
+                ? $app->make(HttpFluviaClient::class)
+                : $app->make(NullFluviaClient::class);
+        });
+        $this->app->bind(DianHealthInvoiceClientInterface::class, function ($app): DianHealthInvoiceClientInterface {
+            return config('services.dian.driver') === 'http'
+                ? $app->make(HttpDianHealthInvoiceClient::class)
+                : $app->make(NullDianHealthInvoiceClient::class);
+        });
+        $this->app->bind(MuvClientInterface::class, function ($app): MuvClientInterface {
+            return config('services.muv.driver') === 'http'
+                ? $app->make(HttpMuvClient::class)
+                : $app->make(NullMuvClient::class);
+        });
     }
 
     /**
@@ -24,6 +63,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        $trustedProxies = config('clinica.trusted_proxies');
+        if (is_string($trustedProxies) && $trustedProxies !== '') {
+            TrustProxies::at($trustedProxies === '*' ? '*' : array_map(trim(...), explode(',', $trustedProxies)));
+        }
     }
 
     /**

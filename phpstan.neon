@@ -9,5 +9,16 @@ parameters:
         - config/
         - database/
         - routes/
+        - resources/views/pages/settings/⚡profile/profile.php
+        - resources/views/pages/patients/⚡index/index.php
+        - resources/views/pages/contracts/⚡index/index.php
+        - resources/views/pages/catalogs/⚡index/index.php
+        - resources/views/pages/agenda/⚡index/index.php
+        - resources/views/pages/specialists/⚡index/index.php
+        - resources/views/pages/hce/⚡index/index.php
+        - resources/views/pages/hce/⚡show/show.php
+        - resources/views/pages/rips/⚡index/index.php
+        - resources/views/pages/audit/⚡index/index.php
+        - resources/views/components/⚡command-palette/command-palette.php
 
     level: 7

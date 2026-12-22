@@ -1,0 +1,41 @@
+services:
+  app:
+    env_file: !override
+      - path: .env.dev.shared
+        required: false
+    volumes: !override
+      - .:/var/www/html
+      - ./.env.dev.shared:/var/www/html/.env
+    depends_on: !reset {}
+    networks:
+      - clinica_dev_net
+      - dev_shared_net
+
+  horizon:
+    env_file: !override
+      - path: .env.dev.shared
+        required: false
+    volumes: !override
+      - .:/var/www/html
+      - ./.env.dev.shared:/var/www/html/.env
+    depends_on: !reset {}
+    networks:
+      - clinica_dev_net
+      - dev_shared_net
+
+  db:
+    profiles:
+      - standalone
+
+  redis:
+    profiles:
+      - standalone
+
+  mailpit:
+    profiles:
+      - standalone
+
+networks:
+  dev_shared_net:
+    external: true
+    name: dev_shared_net

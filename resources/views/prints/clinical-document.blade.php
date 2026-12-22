@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>{{ $documentType->label() }} · {{ $token->document_number }}</title>
+        <style>
+            body { font-family: Arial, Helvetica, sans-serif; color: #1C1008; background: #FDFAF6; margin: 24px; font-size: 13px; line-height: 1.45; }
+            .sheet { max-width: 820px; margin: 0 auto; border: 2px solid #1C1008; padding: 24px; background: #FFFFFF; }
+            .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1C1008; padding-bottom: 12px; margin-bottom: 16px; gap: 16px; }
+            .title { font-size: 18px; font-weight: 700; margin: 0; }
+            .meta { color: #6F6457; font-size: 12px; margin: 4px 0 0; }
+            .box { border: 1.5px solid #C9BFB0; padding: 12px; margin-bottom: 14px; background: #FDFAF6; }
+            .mono { font-family: monospace; }
+            .footer { display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #1C1008; padding-top: 14px; margin-top: 18px; gap: 16px; }
+            @media print {
+                body { margin: 0; background: #FFFFFF; }
+                .no-print { display: none; }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="sheet">
+            <div class="header">
+                <div>
+                    <p class="title">{{ $tenant->name }}</p>
+                    <p class="meta">NIT: {{ $tenant->nit ?? 'N/D' }} · Código REPS: <span class="mono">{{ $tenant->reps_code ?? 'Sin código REPS' }}</span></p>
+                    <p class="meta">{{ $documentType->label() }} · <strong class="mono">{{ $token->document_number }}</strong> · Atención <span class="mono">{{ $encounter->encounter_number }}</span></p>
+                </div>
+                <div style="text-align: right;">
+                    <p class="meta">Emisión: <span class="mono">{{ $token->issued_at->setTimezone($tenant->timezone)->format('Y-m-d H:i') }}</span></p>
+                    <p class="meta">Profesional: {{ $encounter->professional?->user?->name ?? 'Profesional' }}</p>
+                    <p class="meta">ReTHUS: <span class="mono">{{ $token->professional_rethus }}</span></p>
+                </div>
+            </div>
+
+            @if ($encounter->patient)
+                <div class="box">
+                    <strong>Paciente:</strong> {{ $encounter->patient->full_name_encrypted }}
+                    · <span class="mono">{{ $encounter->patient->document_type->value }} {{ $encounter->patient->document_number_encrypted }}</span>
+                    @if ($encounter->patient->eps_code)
+                        · EPS: <span class="mono">{{ $encounter->patient->eps_code }}</span>
+                    @endif
+                </div>
+            @endif
+
+            @php
+                $evolution = $encounter->evolution;
+            @endphp
+
+            @if ($documentType === \App\Enums\ClinicalDocumentType::Prescription)
+                <div class="box">
+                    <p style="margin-top: 0;"><strong>Fórmula médica</strong></p>
+                    @forelse ($evolution?->prescriptions_encrypted ?? [] as $item)
+                        <p style="margin: 6px 0;">
+                            <strong>{{ $loop->iteration }}. {{ $item['medication'] }}</strong><br />
+                            Dosis: {{ $item['dosage'] }}, Frecuencia: {{ $item['frequency'] }} ({{ $item['duration'] }})
+                        </p>
+                    @empty
+                        <p style="margin: 0; color: #6F6457;">No hay medicamentos formulados registrados en esta atención.</p>
+                    @endforelse
+                </div>
+            @elseif ($documentType === \App\Enums\ClinicalDocumentType::Orders)
+                <div class="box">
+                    <p style="margin-top: 0;"><strong>Órdenes médicas e interconsultas</strong></p>
+                    @forelse ($evolution?->orders_encrypted ?? [] as $order)
+                        <p style="margin: 6px 0;">
+                            <strong>{{ $loop->iteration }}. {{ $order['order_type'] }} ({{ $order['priority'] }})</strong><br />
+                            {{ $order['description'] }}
+                        </p>
+                    @empty
+                        <p style="margin: 0; color: #6F6457;">No hay órdenes médicas registradas en esta atención.</p>
+                    @endforelse
+                </div>
+            @else
+                <div class="box">
+                    <p style="margin-top: 0;"><strong>Resumen de atención clínica (SOAP)</strong></p>
+                    <p><strong>Motivo:</strong> {{ $evolution?->chief_complaint_encrypted ?? 'N/D' }}</p>
+                    <p><strong>Subjetivo:</strong> {{ $evolution?->subjective_encrypted ?? 'N/D' }}</p>
+                    <p><strong>Objetivo:</strong> {{ $evolution?->objective_encrypted ?? 'N/D' }}</p>
+                    <p><strong>Análisis:</strong> {{ $evolution?->analysis_encrypted ?? 'N/D' }}</p>
+                    <p style="margin-bottom: 0;"><strong>Plan de manejo:</strong> {{ $evolution?->plan_encrypted ?? 'N/D' }}</p>
+                </div>
+
+                @if ($encounter->diagnoses->isNotEmpty())
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Diagnósticos CIE-10 / CIE-11</strong></p>
+                        @foreach ($encounter->diagnoses as $dx)
+                            <p style="margin: 4px 0;">
+                                <span class="mono">{{ strtoupper($dx->system->value) }} {{ $dx->code }}</span> · {{ $dx->description }} ({{ $dx->diagnosis_role->label() }})
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($encounter->addenda->isNotEmpty())
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Notas aclaratorias posteriores (Res. 1995/1999)</strong></p>
+                        @foreach ($encounter->addenda as $addendum)
+                            <p style="margin: 6px 0;">
+                                <strong>{{ $addendum->reason }}</strong> ({{ $addendum->author?->name ?? 'Profesional' }})<br />
+                                {{ $addendum->addendum_text_encrypted }}
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+            @endif
+
+            <div class="footer">
+                <div>
+                    <p style="margin: 0 0 4px;"><strong>Verificación pública de autenticidad</strong></p>
+                    <p class="meta">Escanee el código QR para validar REPS de la clínica y ReTHUS del profesional (sin datos ni diagnósticos del paciente).</p>
+                    <p class="meta mono" style="word-break: break-all;">{{ $verificationUrl }}</p>
+                    <p class="meta mono">SHA-256: {{ $token->document_hash_sha256 }}</p>
+                </div>
+                <div aria-label="Código QR de verificación documental">
+                    {!! $qrSvg !!}
+                </div>
+            </div>
+
+            <div class="no-print" style="margin-top: 16px;">
+                <button type="button" onclick="window.print()" style="padding: 8px 14px; border: 2px solid #1C1008; background: #C2410C; color: #FFFFFF; font-weight: 700; cursor: pointer;">
+                    Imprimir documento
+                </button>
+            </div>
+        </div>
+    </body>
+</html>

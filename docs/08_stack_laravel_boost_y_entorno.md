@@ -6,7 +6,7 @@
 | :--- | :--- | :--- |
 | **Backend** | PHP 8.4+ / Laravel (versión estable actual del proyecto) | Núcleo clínico multi-tenant, API BFF hacia integraciones y motor de reglas. |
 | **Base de Datos** | MySQL 8.4 LTS (InnoDB, `utf8mb4_unicode_ci`) | Almacenamiento transaccional de HCE, agenda, catálogos y trazabilidad RIPS/MUV. |
-| **Frontend** | Livewire + Blade + `livewire/blaze` + Alpine.js + Tailwind CSS | Interfaz clínica reactiva con curva de aprendizaje corta y mínima latencia. |
+| **Frontend** | Livewire + Blade + `livewire/blaze` + Alpine.js + Tailwind CSS 4 (Sistema **Stark Sand**) | Interfaz clínica reactiva en modo claro único de alto contraste (`docs/09_sistema_diseno_stark_sand.md`), curva de aprendizaje corta y mínima latencia. |
 | **Autorización (RBAC)** | `spatie/laravel-permission` (`teams => true`) | Roles y permisos aislados por `tenant_id` (soporta especialistas visitantes en múltiples clínicas). |
 | **Colas y Caché** | Redis 7 + Laravel Horizon | Procesamiento asíncrono de MUV (Res. 948/2026), Google Calendar, IHCE/RDA y sincronización con Fluvia. |
 | **Calidad y Testing** | Pest + Larastan (nivel máximo) + Laravel Pint | Pruebas Feature, Unit y Architecture Tests; cobertura mínima objetivo: 80%. |
