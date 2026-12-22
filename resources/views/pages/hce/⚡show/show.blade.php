@@ -38,10 +38,13 @@
                     type="button"
                     variant="secondary"
                     wire:click="saveManual"
+                    wire:loading.attr="disabled"
+                    wire:target="saveManual,closeAndSign"
                     data-test="save-hce-manual"
                 >
                     <flux:icon.check class="size-4" />
-                    Guardar borrador
+                    <span wire:loading.remove wire:target="saveManual">Guardar borrador</span>
+                    <span wire:loading wire:target="saveManual">Guardando...</span>
                 </x-stark-button>
             @endcan
 
@@ -50,10 +53,13 @@
                     type="button"
                     variant="brand"
                     wire:click="closeAndSign"
+                    wire:loading.attr="disabled"
+                    wire:target="saveManual,closeAndSign"
                     data-test="close-sign-hce"
                 >
                     <flux:icon.lock-closed class="size-4" />
-                    Firmar y cerrar atención
+                    <span wire:loading.remove wire:target="closeAndSign">Firmar y cerrar atención</span>
+                    <span wire:loading wire:target="closeAndSign">Firmando...</span>
                 </x-stark-button>
             @endcan
 
@@ -70,6 +76,14 @@
             @endcan
         </div>
     </div>
+
+    <x-stark-validation-summary />
+
+    @if ($draftSavedMessage !== '' && ! $isLocked)
+        <div role="status" class="rounded-[6px] border-2 border-stark-success bg-stark-success-bg px-4 py-3 text-xs font-semibold text-stark-success">
+            {{ $draftSavedMessage }}
+        </div>
+    @endif
 
     @if ($isLocked && $encounter->integrity_hash_sha256)
         <div role="status" class="rounded-[6px] border-2 border-stark-success bg-stark-success-bg px-4 py-3 text-xs text-stark-success">
@@ -258,6 +272,9 @@
                             @disabled($isLocked)
                             class="w-full rounded-sm border-2 border-stark-border bg-stark-surface px-3 py-2 text-sm text-stark-text focus-visible:border-stark-dark focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
                         ></textarea>
+                        @error('subjective')
+                            <p class="mt-1 text-xs font-medium text-stark-danger">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div>
@@ -340,9 +357,13 @@
                                     @endif
                                 </div>
                             @empty
-                                <p class="text-xs text-stark-muted">Aún no se han asociado diagnósticos CIE-10/CIE-11.</p>
+                                <p class="text-xs text-stark-muted">Aún no se han asociado diagnósticos CIE-10/CIE-11 (obligatorio al menos 1 para firmar).</p>
                             @endforelse
                         </div>
+
+                        @error('diagnoses')
+                            <p class="text-xs font-medium text-stark-danger">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </x-stark-card>

@@ -20,6 +20,8 @@
         @endcan
     </div>
 
+    <x-stark-validation-summary />
+
     @if ($showForm)
         @can('create', \App\Models\SpecialistVisitSchedule::class)
             <x-stark-card>

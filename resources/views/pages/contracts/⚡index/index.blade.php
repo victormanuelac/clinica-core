@@ -14,6 +14,8 @@
         </x-stark-button>
     </div>
 
+    <x-stark-validation-summary />
+
     @if ($showForm)
         <x-stark-card>
             <x-slot:header>

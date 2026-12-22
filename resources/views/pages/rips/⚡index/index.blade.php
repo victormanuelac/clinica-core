@@ -24,6 +24,8 @@
         </div>
     </div>
 
+    <x-stark-validation-summary />
+
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <x-stark-card>
             <p class="text-xs font-semibold text-stark-muted">Validadas con CUV</p>

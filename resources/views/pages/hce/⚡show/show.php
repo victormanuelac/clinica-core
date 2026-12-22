@@ -142,6 +142,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
 
     public string $lastAutosavedLabel = 'Sin autoguardado aún';
 
+    public string $draftSavedMessage = '';
+
     public function mount(RecordAuditLogAction $auditLog, TenantContext $tenantContext): void
     {
         if ($this->encounter->tenant_id !== $tenantContext->id()) {
@@ -322,6 +324,7 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
     public function saveManual(AutosaveClinicalEvolutionAction $action): void
     {
         $this->authorize('update', $this->encounter);
+        $this->resetValidation();
 
         $user = Auth::user();
 
@@ -330,6 +333,7 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         }
 
         $this->persistEvolution($action, $user, recordAudit: true);
+        $this->draftSavedMessage = 'Borrador clínico guardado y cifrado a las '.now()->setTimezone($this->displayTimezone())->format('H:i:s').'.';
 
         Flux::toast(variant: 'success', text: 'Evolución clínica guardada en borrador cifrado.');
     }
@@ -339,6 +343,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         CloseClinicalEncounterAction $closeAction,
     ): void {
         $this->authorize('sign', $this->encounter);
+        $this->resetValidation();
+        $this->draftSavedMessage = '';
 
         $user = Auth::user();
 

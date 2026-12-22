@@ -20,6 +20,8 @@
         @endcan
     </div>
 
+    <x-stark-validation-summary />
+
     @can('create', \App\Models\Patient::class)
         <x-stark-card contentClass="p-4">
             <form wire:submit="interpretScan" class="flex flex-col gap-3 sm:flex-row sm:items-end">

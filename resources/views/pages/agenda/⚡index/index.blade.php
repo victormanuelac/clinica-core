@@ -29,6 +29,8 @@
         </div>
     </div>
 
+    <x-stark-validation-summary />
+
     @if ($this->erpConnection && $this->erpConnection->is_active && ! $this->erpConnection->cash_shift_open)
         <div role="status" class="rounded-[6px] border-2 border-stark-dark bg-stark-accent-bg px-4 py-3 text-xs font-semibold text-stark-dark shadow-brutal-sm">
             Turno de caja cerrado en Fluvia ERP: abra un turno en Fluvia antes de registrar cobros en efectivo desde recepción.

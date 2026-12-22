@@ -20,6 +20,7 @@
     <php>
         <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
+        <env name="VIEW_COMPILED_PATH" value="/tmp/clinica-test-views"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="HASH_DRIVER" value="bcrypt"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

@@ -25,6 +25,10 @@ export default defineConfig({
     ]),
     server: {
         cors: true,
+        origin: process.env.VITE_DEV_ORIGIN ?? `http://localhost:${process.env.VITE_PORT ?? '5174'}`,
+        hmr: {
+            host: 'localhost',
+        },
         watch: {
             ignored: [
                 '**/.agents/**',
