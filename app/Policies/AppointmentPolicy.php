@@ -24,4 +24,19 @@ class AppointmentPolicy
     {
         return $user->can(ClinicPermission::AppointmentsManage->value);
     }
+
+    public function reschedule(User $user, Appointment $appointment): bool
+    {
+        return $user->can(ClinicPermission::AppointmentsManage->value);
+    }
+
+    public function updateClinicalStatus(User $user, Appointment $appointment): bool
+    {
+        if ($user->can(ClinicPermission::AppointmentsManage->value)) {
+            return true;
+        }
+
+        return $user->can(ClinicPermission::ClinicalRecordsWrite->value)
+            && $appointment->professional?->user_id === $user->id;
+    }
 }

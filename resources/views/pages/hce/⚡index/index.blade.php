@@ -15,7 +15,7 @@
                 data-test="toggle-open-encounter"
             >
                 <flux:icon.plus class="size-4" />
-                {{ $showOpenForm ? 'Cerrar formulario' : 'Abrir atención clínica' }}
+                {{ $showOpenForm ? 'Cerrar formulario' : 'Nueva consulta' }}
             </x-stark-button>
         @endcan
     </div>
@@ -117,14 +117,17 @@
                                 </x-status-badge>
                             </td>
                             <td class="px-4 py-3 text-right">
-                                <x-stark-button
-                                    :href="route('hce.show', ['encounter' => $encounter])"
-                                    wire:navigate
-                                    variant="secondary"
-                                    size="sm"
-                                >
-                                    Abrir HCE
-                                </x-stark-button>
+                                @if ($encounter->patient)
+                                    <x-stark-button
+                                        :href="route('hce.overview', ['patient' => $encounter->patient])"
+                                        wire:navigate
+                                        variant="secondary"
+                                        size="sm"
+                                        data-test="open-hce-overview-{{ $encounter->id }}"
+                                    >
+                                        Abrir HCE
+                                    </x-stark-button>
+                                @endif
                             </td>
                         </tr>
                     @empty

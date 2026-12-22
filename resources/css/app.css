@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
+@import './agenda-grid.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -125,6 +126,7 @@ button:focus-visible[data-flux-control] {
 }
 
 .schedule-block-stripes {
+    /* unslop-anything-ignore slop-gradient */
     background-image: repeating-linear-gradient(
         -45deg,
         transparent,
@@ -132,6 +134,34 @@ button:focus-visible[data-flux-control] {
         rgba(28, 16, 8, 0.07) 6px,
         rgba(28, 16, 8, 0.07) 12px
     );
+}
+
+@media (max-width: 767px) {
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] thead {
+        display: none;
+    }
+
+    .fluvia-cards-wrap table[data-fluvia-cards='1'],
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] tbody,
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] tr,
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] td {
+        display: block;
+        width: 100%;
+    }
+
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] tr {
+        margin-bottom: 12px;
+        border: 2px solid var(--color-stark-dark);
+        border-radius: 6px;
+        background-color: var(--color-stark-surface);
+        padding: 12px;
+        box-shadow: var(--shadow-brutal-sm);
+    }
+
+    .fluvia-cards-wrap table[data-fluvia-cards='1'] td {
+        border: 0;
+        padding: 4px 0;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

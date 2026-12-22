@@ -6,6 +6,7 @@ use App\Actions\Specialists\SaveVisitScheduleAction;
 use App\Actions\Specialists\SettleVisitingScheduleFeesAction;
 use App\Actions\Specialists\TransitionVisitScheduleStatusAction;
 use App\Enums\VisitScheduleStatus;
+use App\Models\ConsultingRoom;
 use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
@@ -44,6 +45,27 @@ return new #[Title('Especialistas visitantes')] class extends Component
     {
         $this->authorize('viewAny', SpecialistVisitSchedule::class);
         $this->start_date = now((string) config('clinica.display_timezone', 'America/Bogota'))->addDay()->toDateString();
+        $firstRoom = $this->consultingRooms()->first();
+        if ($firstRoom instanceof ConsultingRoom) {
+            $this->consulting_room = $firstRoom->name;
+        }
+    }
+
+    public function updatedProfessionalId(string $value): void
+    {
+        if ($value === '') {
+            return;
+        }
+
+        $professional = $this->visitingProfessionals()->firstWhere('id', (int) $value);
+
+        if ($professional instanceof Professional) {
+            $primaryRoom = $professional->primaryConsultingRoom();
+
+            if ($primaryRoom instanceof ConsultingRoom) {
+                $this->consulting_room = $primaryRoom->name;
+            }
+        }
     }
 
     public function saveSchedule(SaveVisitScheduleAction $action): void
@@ -152,10 +174,22 @@ return new #[Title('Especialistas visitantes')] class extends Component
     public function visitingProfessionals(): Collection
     {
         return Professional::query()
-            ->with('user')
+            ->with(['user', 'consultingRooms'])
             ->active()
             ->visiting()
             ->orderBy('specialty')
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, ConsultingRoom>
+     */
+    #[Computed]
+    public function consultingRooms(): Collection
+    {
+        return ConsultingRoom::query()
+            ->active()
+            ->orderBy('name')
             ->get();
     }
 };

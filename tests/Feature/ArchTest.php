@@ -30,6 +30,7 @@ arch('domain actions are readonly classes')
         'App\Actions\Appointments',
         'App\Actions\Audit',
         'App\Actions\Calendar',
+        'App\Actions\Clinic',
         'App\Actions\Clinical',
         'App\Actions\Contracts',
         'App\Actions\Integrations',

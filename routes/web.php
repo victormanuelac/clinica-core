@@ -18,8 +18,13 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
 Route::middleware(['auth', 'verified', 'tenant:required'])->group(function (): void {
     Route::livewire('agenda', 'pages::agenda.index')->name('agenda.index');
+    Route::livewire('agenda/general', 'pages::agenda.general')->name('agenda.general');
+    Route::livewire('agenda/ajustes', 'pages::agenda.settings')->name('agenda.settings');
+    Route::livewire('consultorios', 'pages::consulting-rooms.index')->name('consulting-rooms.index');
+    Route::livewire('medicos', 'pages::professionals.index')->name('professionals.index');
     Route::livewire('especialistas', 'pages::specialists.index')->name('specialists.index');
     Route::livewire('hce', 'pages::hce.index')->name('hce.index');
+    Route::livewire('hce/paciente/{patient:uuid}', 'pages::hce.overview')->name('hce.overview');
     Route::livewire('hce/{encounter}', 'pages::hce.show')->name('hce.show');
     Route::get('hce/{encounter}/documentos/{type}/pdf', [ClinicalDocumentController::class, 'download'])
         ->name('clinical-documents.download');

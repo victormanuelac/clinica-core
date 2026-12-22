@@ -1,0 +1,430 @@
+/* Deterministic 5-minute CSS Grid utilities for Stark Sand Agenda (4px per 5-min row = 48px/hour, zero inline styles) */
+
+.agenda-rows-4 { grid-template-rows: repeat(48, 4px); }
+.agenda-rows-5 { grid-template-rows: repeat(60, 4px); }
+.agenda-rows-6 { grid-template-rows: repeat(72, 4px); }
+.agenda-rows-7 { grid-template-rows: repeat(84, 4px); }
+.agenda-rows-8 { grid-template-rows: repeat(96, 4px); }
+.agenda-rows-9 { grid-template-rows: repeat(108, 4px); }
+.agenda-rows-10 { grid-template-rows: repeat(120, 4px); }
+.agenda-rows-11 { grid-template-rows: repeat(132, 4px); }
+.agenda-rows-12 { grid-template-rows: repeat(144, 4px); }
+.agenda-rows-13 { grid-template-rows: repeat(156, 4px); }
+.agenda-rows-14 { grid-template-rows: repeat(168, 4px); }
+.agenda-rows-15 { grid-template-rows: repeat(180, 4px); }
+.agenda-rows-16 { grid-template-rows: repeat(192, 4px); }
+.agenda-rows-17 { grid-template-rows: repeat(204, 4px); }
+.agenda-rows-18 { grid-template-rows: repeat(216, 4px); }
+
+.agenda-rs-1 { grid-row-start: 1; }
+.agenda-rs-2 { grid-row-start: 2; }
+.agenda-rs-3 { grid-row-start: 3; }
+.agenda-rs-4 { grid-row-start: 4; }
+.agenda-rs-5 { grid-row-start: 5; }
+.agenda-rs-6 { grid-row-start: 6; }
+.agenda-rs-7 { grid-row-start: 7; }
+.agenda-rs-8 { grid-row-start: 8; }
+.agenda-rs-9 { grid-row-start: 9; }
+.agenda-rs-10 { grid-row-start: 10; }
+.agenda-rs-11 { grid-row-start: 11; }
+.agenda-rs-12 { grid-row-start: 12; }
+.agenda-rs-13 { grid-row-start: 13; }
+.agenda-rs-14 { grid-row-start: 14; }
+.agenda-rs-15 { grid-row-start: 15; }
+.agenda-rs-16 { grid-row-start: 16; }
+.agenda-rs-17 { grid-row-start: 17; }
+.agenda-rs-18 { grid-row-start: 18; }
+.agenda-rs-19 { grid-row-start: 19; }
+.agenda-rs-20 { grid-row-start: 20; }
+.agenda-rs-21 { grid-row-start: 21; }
+.agenda-rs-22 { grid-row-start: 22; }
+.agenda-rs-23 { grid-row-start: 23; }
+.agenda-rs-24 { grid-row-start: 24; }
+.agenda-rs-25 { grid-row-start: 25; }
+.agenda-rs-26 { grid-row-start: 26; }
+.agenda-rs-27 { grid-row-start: 27; }
+.agenda-rs-28 { grid-row-start: 28; }
+.agenda-rs-29 { grid-row-start: 29; }
+.agenda-rs-30 { grid-row-start: 30; }
+.agenda-rs-31 { grid-row-start: 31; }
+.agenda-rs-32 { grid-row-start: 32; }
+.agenda-rs-33 { grid-row-start: 33; }
+.agenda-rs-34 { grid-row-start: 34; }
+.agenda-rs-35 { grid-row-start: 35; }
+.agenda-rs-36 { grid-row-start: 36; }
+.agenda-rs-37 { grid-row-start: 37; }
+.agenda-rs-38 { grid-row-start: 38; }
+.agenda-rs-39 { grid-row-start: 39; }
+.agenda-rs-40 { grid-row-start: 40; }
+.agenda-rs-41 { grid-row-start: 41; }
+.agenda-rs-42 { grid-row-start: 42; }
+.agenda-rs-43 { grid-row-start: 43; }
+.agenda-rs-44 { grid-row-start: 44; }
+.agenda-rs-45 { grid-row-start: 45; }
+.agenda-rs-46 { grid-row-start: 46; }
+.agenda-rs-47 { grid-row-start: 47; }
+.agenda-rs-48 { grid-row-start: 48; }
+.agenda-rs-49 { grid-row-start: 49; }
+.agenda-rs-50 { grid-row-start: 50; }
+.agenda-rs-51 { grid-row-start: 51; }
+.agenda-rs-52 { grid-row-start: 52; }
+.agenda-rs-53 { grid-row-start: 53; }
+.agenda-rs-54 { grid-row-start: 54; }
+.agenda-rs-55 { grid-row-start: 55; }
+.agenda-rs-56 { grid-row-start: 56; }
+.agenda-rs-57 { grid-row-start: 57; }
+.agenda-rs-58 { grid-row-start: 58; }
+.agenda-rs-59 { grid-row-start: 59; }
+.agenda-rs-60 { grid-row-start: 60; }
+.agenda-rs-61 { grid-row-start: 61; }
+.agenda-rs-62 { grid-row-start: 62; }
+.agenda-rs-63 { grid-row-start: 63; }
+.agenda-rs-64 { grid-row-start: 64; }
+.agenda-rs-65 { grid-row-start: 65; }
+.agenda-rs-66 { grid-row-start: 66; }
+.agenda-rs-67 { grid-row-start: 67; }
+.agenda-rs-68 { grid-row-start: 68; }
+.agenda-rs-69 { grid-row-start: 69; }
+.agenda-rs-70 { grid-row-start: 70; }
+.agenda-rs-71 { grid-row-start: 71; }
+.agenda-rs-72 { grid-row-start: 72; }
+.agenda-rs-73 { grid-row-start: 73; }
+.agenda-rs-74 { grid-row-start: 74; }
+.agenda-rs-75 { grid-row-start: 75; }
+.agenda-rs-76 { grid-row-start: 76; }
+.agenda-rs-77 { grid-row-start: 77; }
+.agenda-rs-78 { grid-row-start: 78; }
+.agenda-rs-79 { grid-row-start: 79; }
+.agenda-rs-80 { grid-row-start: 80; }
+.agenda-rs-81 { grid-row-start: 81; }
+.agenda-rs-82 { grid-row-start: 82; }
+.agenda-rs-83 { grid-row-start: 83; }
+.agenda-rs-84 { grid-row-start: 84; }
+.agenda-rs-85 { grid-row-start: 85; }
+.agenda-rs-86 { grid-row-start: 86; }
+.agenda-rs-87 { grid-row-start: 87; }
+.agenda-rs-88 { grid-row-start: 88; }
+.agenda-rs-89 { grid-row-start: 89; }
+.agenda-rs-90 { grid-row-start: 90; }
+.agenda-rs-91 { grid-row-start: 91; }
+.agenda-rs-92 { grid-row-start: 92; }
+.agenda-rs-93 { grid-row-start: 93; }
+.agenda-rs-94 { grid-row-start: 94; }
+.agenda-rs-95 { grid-row-start: 95; }
+.agenda-rs-96 { grid-row-start: 96; }
+.agenda-rs-97 { grid-row-start: 97; }
+.agenda-rs-98 { grid-row-start: 98; }
+.agenda-rs-99 { grid-row-start: 99; }
+.agenda-rs-100 { grid-row-start: 100; }
+.agenda-rs-101 { grid-row-start: 101; }
+.agenda-rs-102 { grid-row-start: 102; }
+.agenda-rs-103 { grid-row-start: 103; }
+.agenda-rs-104 { grid-row-start: 104; }
+.agenda-rs-105 { grid-row-start: 105; }
+.agenda-rs-106 { grid-row-start: 106; }
+.agenda-rs-107 { grid-row-start: 107; }
+.agenda-rs-108 { grid-row-start: 108; }
+.agenda-rs-109 { grid-row-start: 109; }
+.agenda-rs-110 { grid-row-start: 110; }
+.agenda-rs-111 { grid-row-start: 111; }
+.agenda-rs-112 { grid-row-start: 112; }
+.agenda-rs-113 { grid-row-start: 113; }
+.agenda-rs-114 { grid-row-start: 114; }
+.agenda-rs-115 { grid-row-start: 115; }
+.agenda-rs-116 { grid-row-start: 116; }
+.agenda-rs-117 { grid-row-start: 117; }
+.agenda-rs-118 { grid-row-start: 118; }
+.agenda-rs-119 { grid-row-start: 119; }
+.agenda-rs-120 { grid-row-start: 120; }
+.agenda-rs-121 { grid-row-start: 121; }
+.agenda-rs-122 { grid-row-start: 122; }
+.agenda-rs-123 { grid-row-start: 123; }
+.agenda-rs-124 { grid-row-start: 124; }
+.agenda-rs-125 { grid-row-start: 125; }
+.agenda-rs-126 { grid-row-start: 126; }
+.agenda-rs-127 { grid-row-start: 127; }
+.agenda-rs-128 { grid-row-start: 128; }
+.agenda-rs-129 { grid-row-start: 129; }
+.agenda-rs-130 { grid-row-start: 130; }
+.agenda-rs-131 { grid-row-start: 131; }
+.agenda-rs-132 { grid-row-start: 132; }
+.agenda-rs-133 { grid-row-start: 133; }
+.agenda-rs-134 { grid-row-start: 134; }
+.agenda-rs-135 { grid-row-start: 135; }
+.agenda-rs-136 { grid-row-start: 136; }
+.agenda-rs-137 { grid-row-start: 137; }
+.agenda-rs-138 { grid-row-start: 138; }
+.agenda-rs-139 { grid-row-start: 139; }
+.agenda-rs-140 { grid-row-start: 140; }
+.agenda-rs-141 { grid-row-start: 141; }
+.agenda-rs-142 { grid-row-start: 142; }
+.agenda-rs-143 { grid-row-start: 143; }
+.agenda-rs-144 { grid-row-start: 144; }
+.agenda-rs-145 { grid-row-start: 145; }
+.agenda-rs-146 { grid-row-start: 146; }
+.agenda-rs-147 { grid-row-start: 147; }
+.agenda-rs-148 { grid-row-start: 148; }
+.agenda-rs-149 { grid-row-start: 149; }
+.agenda-rs-150 { grid-row-start: 150; }
+.agenda-rs-151 { grid-row-start: 151; }
+.agenda-rs-152 { grid-row-start: 152; }
+.agenda-rs-153 { grid-row-start: 153; }
+.agenda-rs-154 { grid-row-start: 154; }
+.agenda-rs-155 { grid-row-start: 155; }
+.agenda-rs-156 { grid-row-start: 156; }
+.agenda-rs-157 { grid-row-start: 157; }
+.agenda-rs-158 { grid-row-start: 158; }
+.agenda-rs-159 { grid-row-start: 159; }
+.agenda-rs-160 { grid-row-start: 160; }
+.agenda-rs-161 { grid-row-start: 161; }
+.agenda-rs-162 { grid-row-start: 162; }
+.agenda-rs-163 { grid-row-start: 163; }
+.agenda-rs-164 { grid-row-start: 164; }
+.agenda-rs-165 { grid-row-start: 165; }
+.agenda-rs-166 { grid-row-start: 166; }
+.agenda-rs-167 { grid-row-start: 167; }
+.agenda-rs-168 { grid-row-start: 168; }
+.agenda-rs-169 { grid-row-start: 169; }
+.agenda-rs-170 { grid-row-start: 170; }
+.agenda-rs-171 { grid-row-start: 171; }
+.agenda-rs-172 { grid-row-start: 172; }
+.agenda-rs-173 { grid-row-start: 173; }
+.agenda-rs-174 { grid-row-start: 174; }
+.agenda-rs-175 { grid-row-start: 175; }
+.agenda-rs-176 { grid-row-start: 176; }
+.agenda-rs-177 { grid-row-start: 177; }
+.agenda-rs-178 { grid-row-start: 178; }
+.agenda-rs-179 { grid-row-start: 179; }
+.agenda-rs-180 { grid-row-start: 180; }
+.agenda-rs-181 { grid-row-start: 181; }
+.agenda-rs-182 { grid-row-start: 182; }
+.agenda-rs-183 { grid-row-start: 183; }
+.agenda-rs-184 { grid-row-start: 184; }
+.agenda-rs-185 { grid-row-start: 185; }
+.agenda-rs-186 { grid-row-start: 186; }
+.agenda-rs-187 { grid-row-start: 187; }
+.agenda-rs-188 { grid-row-start: 188; }
+.agenda-rs-189 { grid-row-start: 189; }
+.agenda-rs-190 { grid-row-start: 190; }
+.agenda-rs-191 { grid-row-start: 191; }
+.agenda-rs-192 { grid-row-start: 192; }
+.agenda-rs-193 { grid-row-start: 193; }
+.agenda-rs-194 { grid-row-start: 194; }
+.agenda-rs-195 { grid-row-start: 195; }
+.agenda-rs-196 { grid-row-start: 196; }
+.agenda-rs-197 { grid-row-start: 197; }
+.agenda-rs-198 { grid-row-start: 198; }
+.agenda-rs-199 { grid-row-start: 199; }
+.agenda-rs-200 { grid-row-start: 200; }
+.agenda-rs-201 { grid-row-start: 201; }
+.agenda-rs-202 { grid-row-start: 202; }
+.agenda-rs-203 { grid-row-start: 203; }
+.agenda-rs-204 { grid-row-start: 204; }
+.agenda-rs-205 { grid-row-start: 205; }
+.agenda-rs-206 { grid-row-start: 206; }
+.agenda-rs-207 { grid-row-start: 207; }
+.agenda-rs-208 { grid-row-start: 208; }
+.agenda-rs-209 { grid-row-start: 209; }
+.agenda-rs-210 { grid-row-start: 210; }
+.agenda-rs-211 { grid-row-start: 211; }
+.agenda-rs-212 { grid-row-start: 212; }
+.agenda-rs-213 { grid-row-start: 213; }
+.agenda-rs-214 { grid-row-start: 214; }
+.agenda-rs-215 { grid-row-start: 215; }
+.agenda-rs-216 { grid-row-start: 216; }
+.agenda-rs-217 { grid-row-start: 217; }
+.agenda-rs-218 { grid-row-start: 218; }
+.agenda-rs-219 { grid-row-start: 219; }
+.agenda-rs-220 { grid-row-start: 220; }
+.agenda-rs-221 { grid-row-start: 221; }
+.agenda-rs-222 { grid-row-start: 222; }
+.agenda-rs-223 { grid-row-start: 223; }
+.agenda-rs-224 { grid-row-start: 224; }
+.agenda-rs-225 { grid-row-start: 225; }
+.agenda-rs-226 { grid-row-start: 226; }
+.agenda-rs-227 { grid-row-start: 227; }
+.agenda-rs-228 { grid-row-start: 228; }
+
+.agenda-rn-1 { grid-row-end: span 1; }
+.agenda-rn-2 { grid-row-end: span 2; }
+.agenda-rn-3 { grid-row-end: span 3; }
+.agenda-rn-4 { grid-row-end: span 4; }
+.agenda-rn-5 { grid-row-end: span 5; }
+.agenda-rn-6 { grid-row-end: span 6; }
+.agenda-rn-7 { grid-row-end: span 7; }
+.agenda-rn-8 { grid-row-end: span 8; }
+.agenda-rn-9 { grid-row-end: span 9; }
+.agenda-rn-10 { grid-row-end: span 10; }
+.agenda-rn-11 { grid-row-end: span 11; }
+.agenda-rn-12 { grid-row-end: span 12; }
+.agenda-rn-13 { grid-row-end: span 13; }
+.agenda-rn-14 { grid-row-end: span 14; }
+.agenda-rn-15 { grid-row-end: span 15; }
+.agenda-rn-16 { grid-row-end: span 16; }
+.agenda-rn-17 { grid-row-end: span 17; }
+.agenda-rn-18 { grid-row-end: span 18; }
+.agenda-rn-19 { grid-row-end: span 19; }
+.agenda-rn-20 { grid-row-end: span 20; }
+.agenda-rn-21 { grid-row-end: span 21; }
+.agenda-rn-22 { grid-row-end: span 22; }
+.agenda-rn-23 { grid-row-end: span 23; }
+.agenda-rn-24 { grid-row-end: span 24; }
+.agenda-rn-25 { grid-row-end: span 25; }
+.agenda-rn-26 { grid-row-end: span 26; }
+.agenda-rn-27 { grid-row-end: span 27; }
+.agenda-rn-28 { grid-row-end: span 28; }
+.agenda-rn-29 { grid-row-end: span 29; }
+.agenda-rn-30 { grid-row-end: span 30; }
+.agenda-rn-31 { grid-row-end: span 31; }
+.agenda-rn-32 { grid-row-end: span 32; }
+.agenda-rn-33 { grid-row-end: span 33; }
+.agenda-rn-34 { grid-row-end: span 34; }
+.agenda-rn-35 { grid-row-end: span 35; }
+.agenda-rn-36 { grid-row-end: span 36; }
+.agenda-rn-37 { grid-row-end: span 37; }
+.agenda-rn-38 { grid-row-end: span 38; }
+.agenda-rn-39 { grid-row-end: span 39; }
+.agenda-rn-40 { grid-row-end: span 40; }
+.agenda-rn-41 { grid-row-end: span 41; }
+.agenda-rn-42 { grid-row-end: span 42; }
+.agenda-rn-43 { grid-row-end: span 43; }
+.agenda-rn-44 { grid-row-end: span 44; }
+.agenda-rn-45 { grid-row-end: span 45; }
+.agenda-rn-46 { grid-row-end: span 46; }
+.agenda-rn-47 { grid-row-end: span 47; }
+.agenda-rn-48 { grid-row-end: span 48; }
+.agenda-rn-49 { grid-row-end: span 49; }
+.agenda-rn-50 { grid-row-end: span 50; }
+.agenda-rn-51 { grid-row-end: span 51; }
+.agenda-rn-52 { grid-row-end: span 52; }
+.agenda-rn-53 { grid-row-end: span 53; }
+.agenda-rn-54 { grid-row-end: span 54; }
+.agenda-rn-55 { grid-row-end: span 55; }
+.agenda-rn-56 { grid-row-end: span 56; }
+.agenda-rn-57 { grid-row-end: span 57; }
+.agenda-rn-58 { grid-row-end: span 58; }
+.agenda-rn-59 { grid-row-end: span 59; }
+.agenda-rn-60 { grid-row-end: span 60; }
+.agenda-rn-61 { grid-row-end: span 61; }
+.agenda-rn-62 { grid-row-end: span 62; }
+.agenda-rn-63 { grid-row-end: span 63; }
+.agenda-rn-64 { grid-row-end: span 64; }
+.agenda-rn-65 { grid-row-end: span 65; }
+.agenda-rn-66 { grid-row-end: span 66; }
+.agenda-rn-67 { grid-row-end: span 67; }
+.agenda-rn-68 { grid-row-end: span 68; }
+.agenda-rn-69 { grid-row-end: span 69; }
+.agenda-rn-70 { grid-row-end: span 70; }
+.agenda-rn-71 { grid-row-end: span 71; }
+.agenda-rn-72 { grid-row-end: span 72; }
+.agenda-rn-73 { grid-row-end: span 73; }
+.agenda-rn-74 { grid-row-end: span 74; }
+.agenda-rn-75 { grid-row-end: span 75; }
+.agenda-rn-76 { grid-row-end: span 76; }
+.agenda-rn-77 { grid-row-end: span 77; }
+.agenda-rn-78 { grid-row-end: span 78; }
+.agenda-rn-79 { grid-row-end: span 79; }
+.agenda-rn-80 { grid-row-end: span 80; }
+.agenda-rn-81 { grid-row-end: span 81; }
+.agenda-rn-82 { grid-row-end: span 82; }
+.agenda-rn-83 { grid-row-end: span 83; }
+.agenda-rn-84 { grid-row-end: span 84; }
+.agenda-rn-85 { grid-row-end: span 85; }
+.agenda-rn-86 { grid-row-end: span 86; }
+.agenda-rn-87 { grid-row-end: span 87; }
+.agenda-rn-88 { grid-row-end: span 88; }
+.agenda-rn-89 { grid-row-end: span 89; }
+.agenda-rn-90 { grid-row-end: span 90; }
+.agenda-rn-91 { grid-row-end: span 91; }
+.agenda-rn-92 { grid-row-end: span 92; }
+.agenda-rn-93 { grid-row-end: span 93; }
+.agenda-rn-94 { grid-row-end: span 94; }
+.agenda-rn-95 { grid-row-end: span 95; }
+.agenda-rn-96 { grid-row-end: span 96; }
+.agenda-rn-97 { grid-row-end: span 97; }
+.agenda-rn-98 { grid-row-end: span 98; }
+.agenda-rn-99 { grid-row-end: span 99; }
+.agenda-rn-100 { grid-row-end: span 100; }
+.agenda-rn-101 { grid-row-end: span 101; }
+.agenda-rn-102 { grid-row-end: span 102; }
+.agenda-rn-103 { grid-row-end: span 103; }
+.agenda-rn-104 { grid-row-end: span 104; }
+.agenda-rn-105 { grid-row-end: span 105; }
+.agenda-rn-106 { grid-row-end: span 106; }
+.agenda-rn-107 { grid-row-end: span 107; }
+.agenda-rn-108 { grid-row-end: span 108; }
+.agenda-rn-109 { grid-row-end: span 109; }
+.agenda-rn-110 { grid-row-end: span 110; }
+.agenda-rn-111 { grid-row-end: span 111; }
+.agenda-rn-112 { grid-row-end: span 112; }
+.agenda-rn-113 { grid-row-end: span 113; }
+.agenda-rn-114 { grid-row-end: span 114; }
+.agenda-rn-115 { grid-row-end: span 115; }
+.agenda-rn-116 { grid-row-end: span 116; }
+.agenda-rn-117 { grid-row-end: span 117; }
+.agenda-rn-118 { grid-row-end: span 118; }
+.agenda-rn-119 { grid-row-end: span 119; }
+.agenda-rn-120 { grid-row-end: span 120; }
+.agenda-rn-121 { grid-row-end: span 121; }
+.agenda-rn-122 { grid-row-end: span 122; }
+.agenda-rn-123 { grid-row-end: span 123; }
+.agenda-rn-124 { grid-row-end: span 124; }
+.agenda-rn-125 { grid-row-end: span 125; }
+.agenda-rn-126 { grid-row-end: span 126; }
+.agenda-rn-127 { grid-row-end: span 127; }
+.agenda-rn-128 { grid-row-end: span 128; }
+.agenda-rn-129 { grid-row-end: span 129; }
+.agenda-rn-130 { grid-row-end: span 130; }
+.agenda-rn-131 { grid-row-end: span 131; }
+.agenda-rn-132 { grid-row-end: span 132; }
+.agenda-rn-133 { grid-row-end: span 133; }
+.agenda-rn-134 { grid-row-end: span 134; }
+.agenda-rn-135 { grid-row-end: span 135; }
+.agenda-rn-136 { grid-row-end: span 136; }
+.agenda-rn-137 { grid-row-end: span 137; }
+.agenda-rn-138 { grid-row-end: span 138; }
+.agenda-rn-139 { grid-row-end: span 139; }
+.agenda-rn-140 { grid-row-end: span 140; }
+.agenda-rn-141 { grid-row-end: span 141; }
+.agenda-rn-142 { grid-row-end: span 142; }
+.agenda-rn-143 { grid-row-end: span 143; }
+.agenda-rn-144 { grid-row-end: span 144; }
+
+.agenda-lane-0-of-1 { grid-column: 1 / span 12; }
+.agenda-lane-0-of-2 { grid-column: 1 / span 6; }
+.agenda-lane-1-of-2 { grid-column: 7 / span 6; }
+.agenda-lane-0-of-3 { grid-column: 1 / span 4; }
+.agenda-lane-1-of-3 { grid-column: 5 / span 4; }
+.agenda-lane-2-of-3 { grid-column: 9 / span 4; }
+.agenda-lane-0-of-4 { grid-column: 1 / span 3; }
+.agenda-lane-1-of-4 { grid-column: 4 / span 3; }
+.agenda-lane-2-of-4 { grid-column: 7 / span 3; }
+.agenda-lane-3-of-4 { grid-column: 10 / span 3; }
+.agenda-lane-0-of-6 { grid-column: 1 / span 2; }
+.agenda-lane-1-of-6 { grid-column: 3 / span 2; }
+.agenda-lane-2-of-6 { grid-column: 5 / span 2; }
+.agenda-lane-3-of-6 { grid-column: 7 / span 2; }
+.agenda-lane-4-of-6 { grid-column: 9 / span 2; }
+.agenda-lane-5-of-6 { grid-column: 11 / span 2; }
+
+.occ-w-0 { width: 0%; }
+.occ-w-5 { width: 5%; }
+.occ-w-10 { width: 10%; }
+.occ-w-15 { width: 15%; }
+.occ-w-20 { width: 20%; }
+.occ-w-25 { width: 25%; }
+.occ-w-30 { width: 30%; }
+.occ-w-35 { width: 35%; }
+.occ-w-40 { width: 40%; }
+.occ-w-45 { width: 45%; }
+.occ-w-50 { width: 50%; }
+.occ-w-55 { width: 55%; }
+.occ-w-60 { width: 60%; }
+.occ-w-65 { width: 65%; }
+.occ-w-70 { width: 70%; }
+.occ-w-75 { width: 75%; }
+.occ-w-80 { width: 80%; }
+.occ-w-85 { width: 85%; }
+.occ-w-90 { width: 90%; }
+.occ-w-95 { width: 95%; }
+.occ-w-100 { width: 100%; }

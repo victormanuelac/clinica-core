@@ -22,14 +22,35 @@
 
                     @if (app(\App\Support\Tenancy\TenantContext::class)->check())
                         @can('viewAny', \App\Models\Appointment::class)
-                            <flux:sidebar.item icon="calendar-days" :href="route('agenda.index')" :current="request()->routeIs('agenda.*')" wire:navigate>
+                            <flux:sidebar.item icon="calendar-days" :href="route('agenda.index')" :current="request()->routeIs('agenda.index')" wire:navigate>
                                 Agenda clínica
+                            </flux:sidebar.item>
+                            <flux:sidebar.item icon="calendar" :href="route('agenda.general')" :current="request()->routeIs('agenda.general')" wire:navigate>
+                                Calendario y MUV
+                            </flux:sidebar.item>
+                        @endcan
+
+                        @can('viewAny', \App\Models\ClinicScheduleSetting::class)
+                            <flux:sidebar.item icon="adjustments-horizontal" :href="route('agenda.settings')" :current="request()->routeIs('agenda.settings')" wire:navigate>
+                                Ajustes de agenda
                             </flux:sidebar.item>
                         @endcan
 
                         @can('viewAny', \App\Models\SpecialistVisitSchedule::class)
                             <flux:sidebar.item icon="user-group" :href="route('specialists.index')" :current="request()->routeIs('specialists.*')" wire:navigate>
                                 Especialistas visitantes
+                            </flux:sidebar.item>
+                        @endcan
+
+                        @can('viewAny', \App\Models\Professional::class)
+                            <flux:sidebar.item icon="user-circle" :href="route('professionals.index')" :current="request()->routeIs('professionals.*')" wire:navigate>
+                                Médicos y especialistas
+                            </flux:sidebar.item>
+                        @endcan
+
+                        @can('viewAny', \App\Models\ConsultingRoom::class)
+                            <flux:sidebar.item icon="building-office-2" :href="route('consulting-rooms.index')" :current="request()->routeIs('consulting-rooms.*')" wire:navigate>
+                                Consultorios
                             </flux:sidebar.item>
                         @endcan
 

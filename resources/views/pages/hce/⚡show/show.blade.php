@@ -29,6 +29,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
+            @if ($patient)
+                <x-stark-button :href="route('hce.overview', ['patient' => $patient])" wire:navigate variant="white">
+                    Historia general
+                </x-stark-button>
+            @endif
+
             <x-stark-button :href="route('hce.index')" wire:navigate variant="white">
                 Volver al listado
             </x-stark-button>

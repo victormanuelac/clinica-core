@@ -23,6 +23,8 @@ use App\Enums\VisitScheduleStatus;
 use App\Models\Appointment;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalEvolution;
+use App\Models\ClinicScheduleSetting;
+use App\Models\ConsultingRoom;
 use App\Models\ErpConnection;
 use App\Models\ErpSyncLog;
 use App\Models\HealthInvoice;
@@ -116,6 +118,56 @@ class DemoDataSeeder extends Seeder
                     'contract_type' => ProfessionalContractType::VisitingSpecialist,
                     'fee_percentage' => '65.00',
                     'is_active' => true,
+                ],
+            );
+
+            $room101 = ConsultingRoom::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'code' => 'CONS-101'],
+                [
+                    'name' => 'Consultorio 101',
+                    'floor_or_wing' => 'Piso 1 · Consulta Externa',
+                    'specialty_focus' => 'Medicina General',
+                    'is_active' => true,
+                ],
+            );
+
+            $room201 = ConsultingRoom::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'code' => 'CONS-201'],
+                [
+                    'name' => 'Consultorio 201',
+                    'floor_or_wing' => 'Piso 2 · Especialidades',
+                    'specialty_focus' => 'Cardiología',
+                    'is_active' => true,
+                ],
+            );
+
+            ConsultingRoom::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'code' => 'CONS-202'],
+                [
+                    'name' => 'Consultorio 202',
+                    'floor_or_wing' => 'Piso 2 · Procedimientos',
+                    'specialty_focus' => 'Multiespecialidad',
+                    'is_active' => true,
+                ],
+            );
+
+            $room101->professionals()->syncWithoutDetaching([
+                $doctor->id => ['tenant_id' => $tenant->id, 'is_primary' => true],
+            ]);
+
+            $room201->professionals()->syncWithoutDetaching([
+                $visiting->id => ['tenant_id' => $tenant->id, 'is_primary' => true],
+            ]);
+
+            ClinicScheduleSetting::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id],
+                [
+                    'slot_interval_minutes' => 15,
+                    'grid_start_hour' => 7,
+                    'grid_end_hour' => 20,
+                    'business_hours' => ClinicScheduleSetting::defaultBusinessHours(),
+                    'default_consulting_room' => $room101->name,
+                    'allow_double_booking' => false,
                 ],
             );
 

@@ -33,7 +33,7 @@
                 </x-slot:header>
 
                 <form wire:submit="saveSchedule" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <x-stark-select name="professional_id" wire:model="professional_id" label="Especialista visitante" required>
+                    <x-stark-select name="professional_id" wire:model.live="professional_id" label="Especialista visitante" required>
                         <option value="">Seleccione un especialista</option>
                         @foreach ($this->visitingProfessionals as $professional)
                             <option value="{{ $professional->id }}">
@@ -48,7 +48,16 @@
                         <option value="once">Jornada única</option>
                     </x-stark-select>
 
-                    <x-stark-input name="consulting_room" wire:model="consulting_room" label="Consultorio asignado" />
+                    @if ($this->consultingRooms->isNotEmpty())
+                        <x-stark-select name="consulting_room" wire:model="consulting_room" label="Consultorio asignado">
+                            <option value="">Sin consultorio específico</option>
+                            @foreach ($this->consultingRooms as $room)
+                                <option value="{{ $room->name }}">{{ $room->name }} ({{ $room->code }})</option>
+                            @endforeach
+                        </x-stark-select>
+                    @else
+                        <x-stark-input name="consulting_room" wire:model="consulting_room" label="Consultorio asignado" />
+                    @endif
                     <x-stark-input name="start_date" type="date" wire:model="start_date" label="Fecha de inicio" required />
                     <x-stark-input name="end_date" type="date" wire:model="end_date" label="Fecha fin (opcional)" />
                     <x-stark-input name="max_slots" type="number" min="1" max="60" wire:model="max_slots" label="Cupos máximos" required />
