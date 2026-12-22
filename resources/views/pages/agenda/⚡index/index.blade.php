@@ -377,7 +377,7 @@
             <x-slot:header>
                 <div class="flex items-center justify-between">
                     <span class="font-display text-sm font-bold">Jornadas de visitantes disponibles</span>
-                    <x-stark-button :href="route('specialists.index')" variant="white" size="sm" wire:navigate>
+                    <x-stark-button :href="route('professionals.index', ['tab' => 'jornadas'])" variant="white" size="sm" wire:navigate>
                         Gestionar jornadas
                     </x-stark-button>
                 </div>

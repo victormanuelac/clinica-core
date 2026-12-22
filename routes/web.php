@@ -22,6 +22,7 @@ Route::middleware(['auth', 'verified', 'tenant:required'])->group(function (): v
     Route::livewire('agenda/ajustes', 'pages::agenda.settings')->name('agenda.settings');
     Route::livewire('consultorios', 'pages::consulting-rooms.index')->name('consulting-rooms.index');
     Route::livewire('medicos', 'pages::professionals.index')->name('professionals.index');
+    Route::livewire('usuarios', 'pages::users.index')->name('users.index');
     Route::livewire('especialistas', 'pages::specialists.index')->name('specialists.index');
     Route::livewire('hce', 'pages::hce.index')->name('hce.index');
     Route::livewire('hce/paciente/{patient:uuid}', 'pages::hce.overview')->name('hce.overview');

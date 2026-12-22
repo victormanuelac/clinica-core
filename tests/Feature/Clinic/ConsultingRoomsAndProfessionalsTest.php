@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\ClinicScheduleSetting;
 use App\Models\ConsultingRoom;
 use App\Models\Professional;
+use App\Models\SpecialistVisitSchedule;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -202,6 +203,22 @@ test('admin can create and edit staff and visiting specialists with role sync an
             ->assertHasNoErrors();
 
         expect($staff->fresh()?->is_active)->toBeFalse();
+
+        // 5. Desde el mismo módulo unificado, programar jornada para un visitante cambia a pestaña jornadas con consultorio precargado
+        Livewire::test('pages::professionals.index')
+            ->call('scheduleVisitFor', $visiting->id)
+            ->assertSet('tab', 'jornadas')
+            ->assertSet('showScheduleForm', true)
+            ->assertSet('professional_id', (string) $visiting->id)
+            ->assertSet('consulting_room', 'Consultorio 202')
+            ->set('start_date', now()->addDays(2)->toDateString())
+            ->set('start_time', '08:00')
+            ->set('end_time', '12:00')
+            ->set('max_slots', 8)
+            ->call('saveSchedule')
+            ->assertHasNoErrors();
+
+        expect(SpecialistVisitSchedule::query()->where('professional_id', $visiting->id)->exists())->toBeTrue();
     });
 
     $this->actingAs($admin)

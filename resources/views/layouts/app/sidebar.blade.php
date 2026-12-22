@@ -36,21 +36,21 @@
                             </flux:sidebar.item>
                         @endcan
 
-                        @can('viewAny', \App\Models\SpecialistVisitSchedule::class)
-                            <flux:sidebar.item icon="user-group" :href="route('specialists.index')" :current="request()->routeIs('specialists.*')" wire:navigate>
-                                Especialistas visitantes
-                            </flux:sidebar.item>
-                        @endcan
-
-                        @can('viewAny', \App\Models\Professional::class)
-                            <flux:sidebar.item icon="user-circle" :href="route('professionals.index')" :current="request()->routeIs('professionals.*')" wire:navigate>
+                        @if (auth()->user()?->can('viewAny', \App\Models\Professional::class) || auth()->user()?->can('viewAny', \App\Models\SpecialistVisitSchedule::class))
+                            <flux:sidebar.item icon="user-group" :href="route('professionals.index')" :current="request()->routeIs('professionals.*', 'specialists.*')" wire:navigate>
                                 Médicos y especialistas
                             </flux:sidebar.item>
-                        @endcan
+                        @endif
 
                         @can('viewAny', \App\Models\ConsultingRoom::class)
                             <flux:sidebar.item icon="building-office-2" :href="route('consulting-rooms.index')" :current="request()->routeIs('consulting-rooms.*')" wire:navigate>
                                 Consultorios
+                            </flux:sidebar.item>
+                        @endcan
+
+                        @can('viewAny', \App\Models\User::class)
+                            <flux:sidebar.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
+                                Usuarios y roles
                             </flux:sidebar.item>
                         @endcan
 

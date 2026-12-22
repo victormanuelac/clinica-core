@@ -627,7 +627,7 @@ class AgendaCalendarDataService
                             'badge_variant' => $schedule->status->badgeVariant(),
                             'badge_label' => $schedule->status->label(),
                             'is_visiting' => true,
-                            'route_url' => route('specialists.index'),
+                            'route_url' => route('professionals.index', ['tab' => 'jornadas']),
                         ];
                     }
 
