@@ -4,6 +4,8 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Added
 - **Centro de Soporte S1 (Cero PHI):**
   - Middleware `AssignRequestCorrelationId` (`X-Request-Id` opaco en `web` y `api`) y pantallas Stark Sand `403`, `419` y `500` con código de referencia y botón «Reportar este problema».
