@@ -1,10 +1,14 @@
 name: tests
 
+# Regla de cuota GitHub Actions:
+# - En ramas de trabajo y `develop` las pruebas CI NO corren en GitHub:
+#   se ejecutan obligatoriamente al 100 % en local (`bash bin/ci-local.sh`).
+# - En la promoción `develop` -> `main` (PR a `main` o push a `main`) SÍ corre
+#   la compuerta completa en GitHub como red de seguridad final previa a producción.
 on:
   push:
     branches:
       - main
-      - develop
     paths-ignore:
       - 'docs/**'
       - '**.md'
@@ -13,7 +17,6 @@ on:
       - 'CHANGELOG.md'
   pull_request:
     branches:
-      - develop
       - main
     paths-ignore:
       - 'docs/**'
@@ -26,15 +29,11 @@ on:
 permissions:
   contents: read
 
-# Cancela corridas anteriores de la misma rama/PR para no quemar cuota mensual de GitHub Actions.
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Compuerta rápida (< 1 min) en PR y develop: la suite completa Pest corre obligatoriamente
-  # en local antes de abrir el PR (branch-flow-governance / ADR-011). En `main` y `workflow_dispatch`
-  # se ejecuta además la suite completa Pest con build de Vite como red final.
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -62,10 +61,18 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
-      - name: Prepare minimal environment
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Prepare environment & build assets
         run: |
           cp .env.example .env
           php artisan key:generate --force
+          npm ci --prefer-offline --no-audit
+          npm run build
 
       - name: Pint format check
         run: ./vendor/bin/pint --parallel --test
@@ -73,24 +80,11 @@ jobs:
       - name: PHPStan / Larastan level 7
         run: ./vendor/bin/phpstan analyse --memory-limit=1G
 
-      - name: Architecture tests
-        run: php artisan test tests/Feature/ArchTest.php
-
-      - name: Setup Node (unslop & main build)
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
+      - name: Full Pest test suite
+        run: php artisan test
 
       - name: Stark Sand UI hygiene scan (unslop)
         run: node .ai/skills/unslop/scripts/detect.js --platform web resources/views resources/css
 
       - name: Docker security baseline audit
         run: bash bin/audit-docker-security.sh
-
-      - name: Build assets & run full Pest suite (main / manual only)
-        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-        run: |
-          npm ci --prefer-offline --no-audit
-          npm run build
-          php artisan test
