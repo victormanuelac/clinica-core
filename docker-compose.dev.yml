@@ -10,7 +10,8 @@ services:
         USER_ID: ${UID:-1000}
         GROUP_ID: ${GID:-1000}
     env_file:
-      - .env.dev
+      - path: .env.dev
+        required: false
     volumes:
       - .:/var/www/html
       - ./.env.dev:/var/www/html/.env
@@ -43,7 +44,8 @@ services:
         GROUP_ID: ${GID:-1000}
     command: ["horizon"]
     env_file:
-      - .env.dev
+      - path: .env.dev
+        required: false
     volumes:
       - .:/var/www/html
       - ./.env.dev:/var/www/html/.env
@@ -110,7 +112,8 @@ services:
   db:
     image: mysql:8.4
     env_file:
-      - .env.dev
+      - path: .env.dev
+        required: false
     environment:
       MYSQL_DATABASE: clinica_dev
       MYSQL_USER: clinica
@@ -137,7 +140,8 @@ services:
   redis:
     image: redis:7-alpine
     env_file:
-      - .env.dev
+      - path: .env.dev
+        required: false
     command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
