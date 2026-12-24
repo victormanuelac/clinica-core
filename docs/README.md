@@ -21,5 +21,5 @@ Sistema SaaS multi-tenant de **Historias Clínicas Electrónicas (HCE)**, **agen
 ## Reglas y Skills para Agentes de IA
 
 - Las guías normativas y arquitectónicas obligatorias del repositorio viven en `.ai/guidelines/*.md` y se sincronizan con `php artisan boost:update`.
-- Los skills de gobernanza y calidad viven en `.ai/skills/` (`code-evaluator`, `docs-sync`, `release-governance`, `stark-sand-ui`, `unslop`, `docker-security-audit`) y se descubren automáticamente en Antigravity vía `.agents/skills.json`.
+- Los skills de gobernanza y calidad viven en `.ai/skills/` (`branch-flow-governance`, `code-evaluator`, `docs-sync`, `release-governance`, `stark-sand-ui`, `unslop`, `docker-security-audit`) y se descubren automáticamente en Antigravity vía `.agents/skills.json`.
 - Ningún desarrollo debe contradecir dichas reglas ni mezclar datos sensibles de historia clínica (PHI) con el Landlord ni con el ERP externo.

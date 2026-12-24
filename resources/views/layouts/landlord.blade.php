@@ -72,6 +72,15 @@
                     </flux:sidebar.item>
 
                     <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('landlord.support.index')"
+                        :current="request()->routeIs('landlord.support.*')"
+                        wire:navigate
+                    >
+                        Soporte técnico
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
                         icon="eye"
                         :href="route('landlord.audit.index')"
                         :current="request()->routeIs('landlord.audit.*')"
