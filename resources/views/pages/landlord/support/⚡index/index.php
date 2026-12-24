@@ -2,15 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Actions\Support\GenerateProactiveSupportTicketsAction;
+use App\Actions\Support\PromoteTicketReplyToHelpArticleAction;
 use App\Actions\Support\ReplySupportTicketAction;
+use App\Actions\Support\RequestSensitiveSupportVerificationAction;
+use App\Actions\Support\SubmitSupportNpsAction;
 use App\Actions\Support\UpdateSupportTicketStatusAction;
+use App\Enums\SensitiveSupportActionType;
 use App\Enums\SupportTicketPriority;
 use App\Enums\SupportTicketStatus;
+use App\Models\SupportNpsResponse;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
+use App\Models\SupportTicketMessage;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Support\SupportAttachmentService;
+use App\Services\Support\SupportDuplicateDetectionService;
 use App\Services\Support\SupportTechnicalDiagnosticsService;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -44,6 +52,10 @@ return new #[Layout('layouts::landlord')] #[Title('Soporte técnico · Landlord'
     public string $newPriority = 'medium';
 
     public ?int $assignedLandlordUserId = null;
+
+    public string $sensitiveActionType = 'change_admin_ips';
+
+    public string $sensitiveSummary = '';
 
     public function mount(): void
     {
@@ -156,13 +168,88 @@ return new #[Layout('layouts::landlord')] #[Title('Soporte técnico · Landlord'
         Flux::toast(heading: 'Ticket actualizado', text: 'Se guardaron estado, prioridad y responsable.', variant: 'success');
     }
 
+    public function runProactiveCheck(GenerateProactiveSupportTicketsAction $action): void
+    {
+        $this->authorize('create', Tenant::class);
+        $result = $action->handle(source: 'user');
+        unset($this->tickets, $this->kpis, $this->duplicateClusters);
+
+        Flux::toast(
+            heading: 'Monitoreo proactivo ejecutado',
+            text: sprintf('Tickets proactivos creados: %d (omitidos: %d).', $result['created'], $result['skipped_duplicates']),
+            variant: 'success',
+        );
+    }
+
+    public function requestSensitiveVerification(RequestSensitiveSupportVerificationAction $action): void
+    {
+        $ticket = $this->selectedTicket();
+
+        if (! $ticket instanceof SupportTicket) {
+            return;
+        }
+
+        $this->authorize('manageLandlord', $ticket);
+
+        $this->validate([
+            'sensitiveActionType' => ['required', 'string'],
+            'sensitiveSummary' => ['required', 'string', 'min:5', 'max:240'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        $action->handle(
+            ticket: $ticket,
+            actor: $actor,
+            actionType: SensitiveSupportActionType::from($this->sensitiveActionType),
+            summary: $this->sensitiveSummary,
+        );
+
+        $this->sensitiveSummary = '';
+        unset($this->selectedTicket);
+
+        Flux::toast(heading: 'Verificación enviada', text: 'Se envió enlace de confirmación al correo del Administrador IPS.', variant: 'success');
+    }
+
+    public function promoteReplyToGuide(int $messageId, PromoteTicketReplyToHelpArticleAction $action): void
+    {
+        $ticket = $this->selectedTicket();
+
+        if (! $ticket instanceof SupportTicket) {
+            return;
+        }
+
+        $this->authorize('manageLandlord', $ticket);
+        $message = SupportTicketMessage::query()->findOrFail($messageId);
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        $article = $action->handle($ticket, $message, $actor);
+
+        Flux::toast(
+            heading: 'Borrador de guía creado',
+            text: sprintf('Revísalo y confirma Cero PHI en /landlord/ayuda (%s).', $article->slug),
+            variant: 'success',
+        );
+    }
+
+    /**
+     * @return array<int, array{category: string, category_label: string, ticket_count: int, tenant_count: int}>
+     */
+    #[Computed]
+    public function duplicateClusters(): array
+    {
+        return app(SupportDuplicateDetectionService::class)->detectClusters();
+    }
+
     public function attachmentDownloadUrl(SupportTicketAttachment $attachment): string
     {
         return app(SupportAttachmentService::class)->signedLandlordDownloadUrl($attachment);
     }
 
     /**
-     * @return array{open_count: int, sla_breached: int, avg_first_response_minutes: int|null, csat_avg: float|null, csat_count: int}
+     * @return array{open_count: int, sla_breached: int, avg_first_response_minutes: int|null, csat_avg: float|null, csat_count: int, nps_score: int|null, nps_count: int}
      */
     #[Computed]
     public function kpis(): array
@@ -197,12 +284,26 @@ return new #[Layout('layouts::landlord')] #[Title('Soporte técnico · Landlord'
             ->where('updated_at', '>=', now()->utc()->subDays(30))
             ->pluck('csat_score');
 
+        $npsScores = SupportNpsResponse::withoutGlobalScopes()
+            ->where('quarter', SubmitSupportNpsAction::currentQuarter())
+            ->pluck('score');
+
+        $npsScore = null;
+
+        if ($npsScores->isNotEmpty()) {
+            $promoters = $npsScores->filter(static fn (mixed $s): bool => (int) $s >= 9)->count();
+            $detractors = $npsScores->filter(static fn (mixed $s): bool => (int) $s <= 6)->count();
+            $npsScore = (int) round((($promoters - $detractors) / $npsScores->count()) * 100);
+        }
+
         return [
             'open_count' => $openTickets->count(),
             'sla_breached' => $slaBreached,
             'avg_first_response_minutes' => $avgMinutes,
             'csat_avg' => $csatScores->isNotEmpty() ? round((float) $csatScores->avg(), 1) : null,
             'csat_count' => $csatScores->count(),
+            'nps_score' => $npsScore,
+            'nps_count' => $npsScores->count(),
         ];
     }
 
@@ -258,6 +359,7 @@ return new #[Layout('layouts::landlord')] #[Title('Soporte técnico · Landlord'
                 'assignee:id,name',
                 'messages.author:id,name',
                 'messages.attachments',
+                'sensitiveVerifications.verifier:id,name',
             ])
             ->find($this->selectedTicketId);
     }

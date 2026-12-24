@@ -15,6 +15,9 @@ Route::prefix('landlord')
         Route::livewire('catalogos', 'pages::landlord.catalogs.index')->name('catalogs.index');
         Route::livewire('salud', 'pages::landlord.health.index')->name('health.index');
         Route::livewire('soporte', 'pages::landlord.support.index')->name('support.index');
+        Route::livewire('incidentes', 'pages::landlord.incidents.index')->name('incidents.index');
+        Route::livewire('ayuda', 'pages::landlord.help.index')->name('help.index');
+        Route::livewire('sugerencias', 'pages::landlord.suggestions.index')->name('suggestions.index');
         Route::get('soporte/adjuntos/{attachment}', [SupportAttachmentController::class, 'downloadLandlord'])
             ->name('support.attachments.download');
         Route::livewire('auditoria', 'pages::landlord.audit.index')->name('audit.index');

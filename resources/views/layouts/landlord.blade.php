@@ -81,6 +81,33 @@
                     </flux:sidebar.item>
 
                     <flux:sidebar.item
+                        icon="exclamation-triangle"
+                        :href="route('landlord.incidents.index')"
+                        :current="request()->routeIs('landlord.incidents.*')"
+                        wire:navigate
+                    >
+                        Incidentes globales
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
+                        icon="book-open"
+                        :href="route('landlord.help.index')"
+                        :current="request()->routeIs('landlord.help.*')"
+                        wire:navigate
+                    >
+                        Centro de ayuda
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
+                        icon="light-bulb"
+                        :href="route('landlord.suggestions.index')"
+                        :current="request()->routeIs('landlord.suggestions.*')"
+                        wire:navigate
+                    >
+                        Sugerencias
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
                         icon="eye"
                         :href="route('landlord.audit.index')"
                         :current="request()->routeIs('landlord.audit.*')"

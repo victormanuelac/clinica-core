@@ -12,12 +12,14 @@ use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
 use App\Models\User;
 use App\Notifications\SupportTicketUpdatedNotification;
+use App\Services\Support\SupportChannelAlertDispatcher;
 use Illuminate\Support\Facades\DB;
 
 readonly class UpdateSupportTicketStatusAction
 {
     public function __construct(
         private RecordLandlordAuditLogAction $landlordAuditLog,
+        private SupportChannelAlertDispatcher $channelDispatcher,
     ) {}
 
     public function handle(
@@ -97,6 +99,12 @@ readonly class UpdateSupportTicketStatusAction
                     sprintf('Estado actualizado a %s', $status->label()),
                 ));
             }
+
+            $this->channelDispatcher->notifyTicketEvent(
+                $ticket,
+                'status',
+                sprintf('Estado actualizado a %s', $status->label()),
+            );
         }
 
         return $ticket->refresh();

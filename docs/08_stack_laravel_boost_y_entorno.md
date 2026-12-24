@@ -47,11 +47,11 @@ app/
 │   ├── Patients/          # Registro y edición de pacientes cifrados (Ley 1581)
 │   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas RS y paquete ZIP
 │   ├── Specialists/       # Jornadas visitantes recurrentes y liquidación de honorarios CxP
-│   ├── Support/           # Tickets Soporte S1 (Cero PHI), respuestas, estado, CSAT y purga automática de adjuntos
+│   ├── Support/           # Soporte S1+S2+S3+S5 (tickets, incidentes, proactivos, sensibles, NPS, guías, canales Telegram/WhatsApp y sugerencias)
 │   └── Tenancy/           # Aprovisionamiento multi-tenant
-├── Console/Commands/      # 9 comandos: clinica:create-tenant, create-superadmin, create-landlord-admin,
+├── Console/Commands/      # 10 comandos: clinica:create-tenant, create-superadmin, create-landlord-admin,
 │                          # import-catalogs, check-rips-deadlines, pilot-readiness,
-│                          # saas-billing-cycle, saas-reconcile-fluvia, support-purge-attachments
+│                          # saas-billing-cycle, saas-reconcile-fluvia, support-purge-attachments, support-proactive-check
 ├── Contracts/             # Interfaces de integraciones externas (clínicas y Landlord/FluviaSaaS) y renderizador PDF
 ├── Data/                  # DTOs readonly tipados entre capas (cero PHI hacia externos)
 ├── Enums/                 # Estados clínicos/cita/MUV/roles/auditoría + enums SaaS (TenantStatus, LandlordRole, SaasInvoiceStatus, etc.)
@@ -59,16 +59,16 @@ app/
 │   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, adjuntos firmados Soporte S1, webhooks Fluvia ERP y Fluvia SaaS
 │   └── Middleware/        # AssignRequestCorrelationId (X-Request-Id), ResolveTenantContext, EnforceClinicalSessionIdleTimeout,
 │                          # SecurityHeaders, EnsureLandlordUser, EnsureLandlordTwoFactorConfirmed, EnsureTenantFeatureEnabled
-├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos + Jobs/Landlord/ de facturación SaaS)
+├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos, Landlord SaaS y alertas Support S5)
 ├── Livewire/Concerns/     # Traits compartidos de módulos MFC (HasUnifiedProfessionalsModule)
-├── Models/                # 38 modelos (24 con BelongsToTenant + 14 globales/Landlord/Soporte)
-├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI + SupportTicketUpdatedNotification sin cuerpo
+├── Models/                # 46 modelos (27 con BelongsToTenant + 19 globales/Landlord/Soporte)
+├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI + Soporte sin cuerpo + verificación sensible AdminIps
 ├── Policies/              # 15 Policies (13 multi-tenant clínicas/soporte + 2 Landlord: TenantPolicy, SaasPlanPolicy)
 ├── Services/              # Servicios clínicos (Agenda, PDF, RIPS/MUV, Fluvia/Google) + Services/Landlord/, Services/Tenancy/, Services/Support/
 └── Support/               # Logging JSON anti-PHI, calendario Emiliani, QR, parser cédula, signos vitales
 
-resources/views/pages/     # 28 páginas Livewire 4 MFC (17 clínicas incluyendo /soporte;
-                           # 11 Landlord en pages/landlord/ incluyendo /landlord/soporte)
+resources/views/pages/     # 31 páginas Livewire 4 MFC (17 clínicas incluyendo /soporte;
+                           # 14 Landlord en pages/landlord/ incluyendo /landlord/soporte, /incidentes, /ayuda, /sugerencias)
 .ai/skills/                # 7 skills versionados (branch-flow-governance, code-evaluator, docs-sync,
                            # release-governance, stark-sand-ui, unslop, docker-security-audit) vía .agents/skills.json
 tests/Feature/ArchTest.php # Pruebas de arquitectura Pest (strict_types, readonly Actions, Models, Enums)

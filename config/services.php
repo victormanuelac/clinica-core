@@ -70,4 +70,8 @@ return [
         'timeout_seconds' => (int) env('MUV_RIPS_TIMEOUT_SECONDS', 20),
     ],
 
+    'support_channels' => [
+        'driver' => env('SUPPORT_CHANNELS_DRIVER', 'null'),
+    ],
+
 ];

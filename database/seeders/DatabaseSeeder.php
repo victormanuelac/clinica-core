@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             NormativeCatalogsSeeder::class,
             SaasPlansSeeder::class,
+            HelpArticlesSeeder::class,
         ]);
 
         if (! app()->isProduction()) {

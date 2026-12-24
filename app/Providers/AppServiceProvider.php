@@ -11,6 +11,7 @@ use App\Contracts\Integrations\GoogleCalendarClientInterface;
 use App\Contracts\Landlord\FluviaSaasBillingClientInterface;
 use App\Contracts\Rips\DianHealthInvoiceClientInterface;
 use App\Contracts\Rips\MuvClientInterface;
+use App\Contracts\Support\SupportChannelClientInterface;
 use App\Enums\AuditAction;
 use App\Models\User;
 use App\Services\Clinical\DompdfClinicalPdfRenderer;
@@ -24,6 +25,8 @@ use App\Services\Rips\HttpDianHealthInvoiceClient;
 use App\Services\Rips\HttpMuvClient;
 use App\Services\Rips\NullDianHealthInvoiceClient;
 use App\Services\Rips\NullMuvClient;
+use App\Services\Support\HttpSupportChannelClient;
+use App\Services\Support\NullSupportChannelClient;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
@@ -67,6 +70,11 @@ class AppServiceProvider extends ServiceProvider
             return config('services.muv.driver') === 'http'
                 ? $app->make(HttpMuvClient::class)
                 : $app->make(NullMuvClient::class);
+        });
+        $this->app->bind(SupportChannelClientInterface::class, function ($app): SupportChannelClientInterface {
+            return config('services.support_channels.driver') === 'http'
+                ? $app->make(HttpSupportChannelClient::class)
+                : $app->make(NullSupportChannelClient::class);
         });
     }
 
