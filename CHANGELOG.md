@@ -4,6 +4,16 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+### Added
+- **Centro de Soporte S1 (Cero PHI):**
+  - Middleware `AssignRequestCorrelationId` (`X-Request-Id` opaco en `web` y `api`) y pantallas Stark Sand `403`, `419` y `500` con código de referencia y botón «Reportar este problema».
+  - Persistencia (`support_tickets`, `support_ticket_messages`, `support_ticket_attachments`), numeración atómica `SUP-YYYY-00001` (`lockForUpdate`), cálculo de SLA con `ColombianBusinessCalendar` y diferenciación por plan SaaS (`pro`/`enterprise`).
+  - Portal clínico `/soporte` (aislado por tenant; solicitante ve sus tickets, `AdminIps` y `Auditor` ven todos los de su clínica, exportación CSV para `AdminIps`, CSAT 1 clic con redacción automática de PHI/PII y aviso fijo anti-phishing).
+  - Bandeja Landlord `/landlord/soporte` priorizada por SLA, notas internas ocultas al tenant, macros rápidas clínicas y **Diagnóstico Técnico sin PHI** (sin impersonación sobre HCE/pacientes).
+  - Adjuntos en disco privado `local` con confirmación obligatoria «Cero PHI», strip EXIF, descarga por `temporarySignedRoute` auditada y comando programado `clinica:support-purge-attachments` (`03:30 COT`).
+  - Notificación `SupportTicketUpdatedNotification` en cola estrictamente sin cuerpo ni adjuntos.
+- **Gobernanza de Ramas Git (ADR-011):** skill `.ai/skills/branch-flow-governance/SKILL.md` (rama por cambio desde `develop` → compuerta local + `code-evaluator` → PR a `develop` con `gh pr checks --watch` → staging → `main` solo con confirmación explícita) y actualización de `.github/workflows/tests.yml` para ejecutar CI en `develop` y PRs.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

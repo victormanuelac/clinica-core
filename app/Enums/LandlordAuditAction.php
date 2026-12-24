@@ -27,6 +27,10 @@ enum LandlordAuditAction: string
     case SaasInvoiceVoided = 'saas_invoice_voided';
     case CatalogImport = 'catalog_import';
     case CatalogToggle = 'catalog_toggle';
+    case SupportTicketReply = 'support_ticket_reply';
+    case SupportTicketUpdate = 'support_ticket_update';
+    case SupportAttachmentDownload = 'support_attachment_download';
+    case SupportAttachmentPurge = 'support_attachment_purge';
 
     public function label(): string
     {
@@ -52,6 +56,10 @@ enum LandlordAuditAction: string
             self::SaasInvoiceVoided => 'Anulación de factura SaaS',
             self::CatalogImport => 'Importación de catálogo normativo',
             self::CatalogToggle => 'Cambio de estado en catálogo normativo',
+            self::SupportTicketReply => 'Respuesta de soporte Landlord',
+            self::SupportTicketUpdate => 'Actualización de estado/asignación de ticket',
+            self::SupportAttachmentDownload => 'Descarga firmada de adjunto de soporte',
+            self::SupportAttachmentPurge => 'Purga automática de adjuntos de soporte',
         };
     }
 }

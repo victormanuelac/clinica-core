@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AssignRequestCorrelationId;
 use App\Http\Middleware\EnforceClinicalSessionIdleTimeout;
 use App\Http\Middleware\EnsureLandlordTwoFactorConfirmed;
 use App\Http\Middleware\EnsureLandlordUser;
@@ -25,6 +26,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(prepend: [
+            AssignRequestCorrelationId::class,
+        ]);
+
+        $middleware->api(prepend: [
+            AssignRequestCorrelationId::class,
+        ]);
+
         $middleware->web(append: [
             ResolveTenantContext::class,
             EnforceClinicalSessionIdleTimeout::class,

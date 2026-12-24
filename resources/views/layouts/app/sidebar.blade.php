@@ -99,6 +99,10 @@
                                 Auditoría clínica
                             </flux:sidebar.item>
                         @endcan
+
+                        <flux:sidebar.item icon="lifebuoy" :href="route('support.index')" :current="request()->routeIs('support.*')" wire:navigate>
+                            Ayuda y soporte
+                        </flux:sidebar.item>
                     @endif
 
                     <flux:sidebar.item icon="cog-6-tooth" :href="route('profile.edit')" :current="request()->routeIs('profile.edit', 'security.edit', 'appearance.edit')" wire:navigate>
