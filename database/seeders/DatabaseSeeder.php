@@ -19,7 +19,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(NormativeCatalogsSeeder::class);
+        $this->call([
+            NormativeCatalogsSeeder::class,
+            SaasPlansSeeder::class,
+        ]);
 
         if (! app()->isProduction()) {
             $this->call(DemoDataSeeder::class);

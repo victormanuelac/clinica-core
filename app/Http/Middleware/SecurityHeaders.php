@@ -66,6 +66,8 @@ class SecurityHeaders
             'rips/*',
             'auditoria',
             'auditoria/*',
+            'landlord',
+            'landlord/*',
             'settings/*',
             'livewire*',
         );

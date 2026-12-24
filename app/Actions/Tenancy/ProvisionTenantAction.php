@@ -30,9 +30,9 @@ readonly class ProvisionTenantAction
      *     timezone?: string,
      * }  $data
      */
-    public function handle(array $data, User $adminUser): Tenant
+    public function handle(array $data, User $adminUser, bool $recordTenantAudit = true): Tenant
     {
-        return DB::transaction(function () use ($data, $adminUser): Tenant {
+        return DB::transaction(function () use ($data, $adminUser, $recordTenantAudit): Tenant {
             $tenant = Tenant::query()->create([
                 'name' => trim($data['name']),
                 'nit' => trim($data['nit']),
@@ -48,17 +48,19 @@ readonly class ProvisionTenantAction
 
             (new RolesAndPermissionsSeeder)->seedForTenant($tenant);
 
-            $this->tenantContext->runForTenant($tenant, function () use ($adminUser, $tenant): void {
+            $this->tenantContext->runForTenant($tenant, function () use ($adminUser, $tenant, $recordTenantAudit): void {
                 $adminUser->unsetRelation('roles')->unsetRelation('permissions');
                 $adminUser->assignRole(ClinicRole::AdminIps->value);
 
-                $this->auditLog->handle(
-                    action: AuditAction::Create,
-                    auditable: $tenant,
-                    actor: $adminUser,
-                    metadata: ['subdomain' => $tenant->subdomain],
-                    tenantId: $tenant->id,
-                );
+                if ($recordTenantAudit) {
+                    $this->auditLog->handle(
+                        action: AuditAction::Create,
+                        auditable: $tenant,
+                        actor: $adminUser,
+                        metadata: ['subdomain' => $tenant->subdomain],
+                        tenantId: $tenant->id,
+                    );
+                }
             });
 
             return $tenant;

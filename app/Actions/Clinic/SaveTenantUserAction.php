@@ -8,6 +8,7 @@ use App\Actions\Audit\RecordAuditLogAction;
 use App\Enums\AuditAction;
 use App\Enums\ClinicRole;
 use App\Models\User;
+use App\Services\Tenancy\TenantQuotaService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -20,6 +21,7 @@ readonly class SaveTenantUserAction
     public function __construct(
         private TenantContext $tenantContext,
         private RecordAuditLogAction $auditLog,
+        private TenantQuotaService $quotaService,
     ) {}
 
     /**
@@ -108,6 +110,15 @@ readonly class SaveTenantUserAction
                     $existing->update($updatePayload);
                 }
 
+                $wasActiveInTenant = (bool) DB::table('tenant_user')
+                    ->where('tenant_id', $tenant->id)
+                    ->where('user_id', $existing->id)
+                    ->value('is_active');
+
+                if (! $wasActiveInTenant && $isActive) {
+                    $this->quotaService->assertCanAddUser($tenant);
+                }
+
                 $existing->tenants()->updateExistingPivot($tenant->id, [
                     'is_active' => $isActive,
                 ]);
@@ -115,6 +126,10 @@ readonly class SaveTenantUserAction
                 $user = $existing;
                 $action = AuditAction::Update;
             } else {
+                if ($isActive) {
+                    $this->quotaService->assertCanAddUser($tenant);
+                }
+
                 $duplicateEmail = User::query()->where('email', $email)->exists();
 
                 if ($duplicateEmail) {
@@ -135,8 +150,8 @@ readonly class SaveTenantUserAction
                     'name' => $name,
                     'email' => $email,
                     'password' => Hash::make($rawPassword),
-                    'email_verified_at' => now(),
                 ]);
+                $user->forceFill(['email_verified_at' => now()])->save();
 
                 $user->tenants()->attach($tenant->id, [
                     'is_active' => $isActive,

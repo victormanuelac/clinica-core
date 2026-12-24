@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Enums\TenantStatus;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -37,6 +38,11 @@ class ResolveTenantContext
             return $next($request);
         }
 
+        if ($mode === 'central') {
+            $this->tenantContext->clear();
+            abort(404);
+        }
+
         $subdomain = $this->extractSubdomain($host);
 
         if ($subdomain === null) {
@@ -45,11 +51,23 @@ class ResolveTenantContext
         }
 
         $tenant = Tenant::query()
-            ->active()
             ->where('subdomain', $subdomain)
             ->first();
 
         if (! $tenant instanceof Tenant) {
+            $this->tenantContext->clear();
+            abort(404);
+        }
+
+        if ($tenant->status === TenantStatus::Suspended) {
+            $this->tenantContext->clear();
+
+            return response()
+                ->view('errors.tenant-suspended', [], 423)
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        }
+
+        if (! $tenant->is_active || ! $tenant->status->allowsAccess()) {
             $this->tenantContext->clear();
             abort(404);
         }

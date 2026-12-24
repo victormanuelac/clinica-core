@@ -8,6 +8,7 @@ use App\Actions\Audit\RecordAuditLogAction;
 use App\Contracts\Clinical\ClinicalDocumentPdfRendererInterface;
 use App\Contracts\Integrations\FluviaClientInterface;
 use App\Contracts\Integrations\GoogleCalendarClientInterface;
+use App\Contracts\Landlord\FluviaSaasBillingClientInterface;
 use App\Contracts\Rips\DianHealthInvoiceClientInterface;
 use App\Contracts\Rips\MuvClientInterface;
 use App\Enums\AuditAction;
@@ -17,6 +18,8 @@ use App\Services\Integrations\HttpFluviaClient;
 use App\Services\Integrations\HttpGoogleCalendarClient;
 use App\Services\Integrations\NullFluviaClient;
 use App\Services\Integrations\NullGoogleCalendarClient;
+use App\Services\Landlord\HttpFluviaSaasBillingClient;
+use App\Services\Landlord\NullFluviaSaasBillingClient;
 use App\Services\Rips\HttpDianHealthInvoiceClient;
 use App\Services\Rips\HttpMuvClient;
 use App\Services\Rips\NullDianHealthInvoiceClient;
@@ -49,6 +52,11 @@ class AppServiceProvider extends ServiceProvider
             return config('services.fluvia.driver') === 'http'
                 ? $app->make(HttpFluviaClient::class)
                 : $app->make(NullFluviaClient::class);
+        });
+        $this->app->bind(FluviaSaasBillingClientInterface::class, function ($app): FluviaSaasBillingClientInterface {
+            return config('services.fluvia_saas.driver') === 'http'
+                ? $app->make(HttpFluviaSaasBillingClient::class)
+                : $app->make(NullFluviaSaasBillingClient::class);
         });
         $this->app->bind(DianHealthInvoiceClientInterface::class, function ($app): DianHealthInvoiceClientInterface {
             return config('services.dian.driver') === 'http'

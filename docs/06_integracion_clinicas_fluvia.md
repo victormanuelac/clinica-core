@@ -108,3 +108,24 @@ Para cada clínica cliente se aprovisiona un tenant en **Fluvia Manager** usando
 | `cartera.factura_pagada` | Marca la factura como recaudada al 100% y cierra su seguimiento financiero. |
 | `caja.turno_cerrado` | Muestra alerta en recepción indicando que debe abrirse un nuevo turno en Fluvia para registrar cobros en efectivo. |
 | `inventario.stock_bajo` | Dispara alerta preventiva de insumos para coordinación de consultorios. |
+
+---
+
+## 7. Contrato SaaS del Operador: Panel Landlord `clinica-core` ↔ Fluvia ERP
+
+Para la facturación de planes SaaS de `clinica-core`, el **Panel Landlord** utiliza una conexión dedicada e independiente (`landlord_billing_connections`, configurada en `/landlord/facturacion?tab=config`) hacia la cuenta Fluvia ERP del **Operador SaaS** — 100% separada de las conexiones clínicas (`erp_connections`) de cada IPS.
+
+### 7.1 Endpoints API v1 a exponer en el repositorio de Fluvia (`routes/api.php`, `auth:sanctum`)
+Tokens generados desde **Mi perfil** (`POST /profile/api-tokens`) y enviados con `Authorization: Bearer <token>`, `X-Tenant-Host` e `Idempotency-Key`:
+
+| Método y Ruta en Fluvia | Payload mínimo | Respuesta esperada |
+| :--- | :--- | :--- |
+| `POST /api/v1/terceros/upsert` | `external_id`, `document_type: "NIT"`, `document_number`, `full_name`, `email`, `phone`, `city` | `{"fluvia_third_party_id": "..."}` |
+| `POST /api/v1/documentos-venta/sincronizar` | `external_reference`, `idempotency_key`, `customer_third_party_id`, `item_code` (SKU del plan), `period_start`, `period_end`, `due_date`, `subtotal`, `tax`, `total` | `{"fluvia_document_id": "...", "invoice_number": "FV-SAAS-...", "pdf_url": "..."}` |
+| `GET /api/v1/documentos-venta/{id}/estado` | — | `{"status": "issued\|paid\|voided", "paid_amount": 490000, "payment_reference": "...", "pdf_url": "..."}` |
+
+### 7.2 Webhook Saliente desde Fluvia hacia el Landlord de `clinica-core`
+* **Endpoint receptor en `clinica-core`:** `POST https://clinica.cloud/api/webhooks/fluvia-saas`
+* **Seguridad:** `X-Fluvia-Timestamp` (tolerancia `<= 300 s`) + `X-Fluvia-Webhook-Signature` (o `X-Fluvia-Signature`) con `HMAC-SHA256(timestamp + "." + rawBody, webhook_secret)` + deduplicación por `event_id`.
+* **Eventos soportados:** `cartera.factura_pagada` / `saas.factura_pagada` (activa o reactiva automáticamente el tenant), `cartera.abono_registrado` / `saas.abono_registrado`, `cartera.factura_vencida` / `saas.factura_vencida` (abre días de gracia `past_due`), `cartera.factura_anulada` / `saas.factura_anulada`.
+* **Respaldo anti-webhook perdido:** el comando programado `clinica:saas-reconcile-fluvia` (`02:30 COT`) y `clinica:saas-billing-cycle` (`06:00 COT`) garantizan consistencia diaria.

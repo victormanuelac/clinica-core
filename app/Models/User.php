@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\LandlordRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,6 +24,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property LandlordRole|null $landlord_role
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -49,6 +51,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'landlord_role' => LandlordRole::class,
         ];
     }
 
@@ -68,6 +71,21 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             ->where('tenants.id', $tenant->id)
             ->wherePivot('is_active', true)
             ->exists();
+    }
+
+    public function isLandlord(): bool
+    {
+        return $this->landlord_role instanceof LandlordRole;
+    }
+
+    public function isLandlordSuperAdmin(): bool
+    {
+        return $this->landlord_role === LandlordRole::SuperAdmin;
+    }
+
+    public function hasConfirmedMfa(): bool
+    {
+        return $this->two_factor_confirmed_at !== null || $this->passkeys()->exists();
     }
 
     /**

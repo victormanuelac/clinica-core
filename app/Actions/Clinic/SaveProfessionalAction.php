@@ -11,6 +11,7 @@ use App\Enums\ProfessionalContractType;
 use App\Models\ConsultingRoom;
 use App\Models\Professional;
 use App\Models\User;
+use App\Services\Tenancy\TenantQuotaService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -23,6 +24,7 @@ readonly class SaveProfessionalAction
     public function __construct(
         private TenantContext $tenantContext,
         private RecordAuditLogAction $auditLog,
+        private TenantQuotaService $quotaService,
     ) {}
 
     /**
@@ -69,6 +71,12 @@ readonly class SaveProfessionalAction
                 ]);
             }
 
+            $targetActive = (bool) ($data['is_active'] ?? true);
+
+            if ($targetActive && (! $existing instanceof Professional || ! $existing->is_active)) {
+                $this->quotaService->assertCanAddProfessional($tenant);
+            }
+
             if ($existing instanceof Professional) {
                 $user = $existing->user;
 
@@ -109,6 +117,12 @@ readonly class SaveProfessionalAction
                 'fixed_visit_fee' => $fixedFee,
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ];
+
+            $targetActive = (bool) ($data['is_active'] ?? true);
+
+            if ($targetActive && (! $existing instanceof Professional || ! $existing->is_active)) {
+                $this->quotaService->assertCanAddProfessional($tenant);
+            }
 
             if ($existing instanceof Professional) {
                 $existing->update($payload);

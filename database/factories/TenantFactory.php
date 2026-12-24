@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\TenantStatus;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -26,10 +27,13 @@ class TenantFactory extends Factory
             'reps_code' => (string) fake()->unique()->numerify('76########01'),
             'subdomain' => Str::slug($name).'-'.fake()->unique()->numerify('###'),
             'timezone' => 'America/Bogota',
+            'status' => TenantStatus::Active,
             'fluvia_tenant_host' => null,
             'fluvia_api_token_encrypted' => null,
             'fluvia_webhook_secret_encrypted' => null,
             'is_active' => true,
+            'suspended_by_billing' => false,
+            'city' => 'Bogotá D.C.',
         ];
     }
 
@@ -37,6 +41,17 @@ class TenantFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'is_active' => false,
+            'status' => TenantStatus::Archived,
+        ]);
+    }
+
+    public function suspended(?string $reason = 'Suspensión administrativa'): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_active' => false,
+            'status' => TenantStatus::Suspended,
+            'suspended_at' => now(),
+            'suspension_reason' => $reason,
         ]);
     }
 }

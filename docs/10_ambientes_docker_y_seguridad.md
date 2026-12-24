@@ -177,8 +177,10 @@ Todos los stacks (`dev`, `test`, `prod` y `shared`) fijan límites explícitos d
 4. **Respaldo previo cifrado y comandos operativos de administración:**
    - `docker/scripts/backup-db.sh` (permisos `700`/`600`, cifrado opcional AES-256) y `docker/scripts/deploy-prod.sh`.
    - `php artisan clinica:create-tenant "Nombre IPS" <subdominio> admin@clinica.com --nit=... --reps=...` aprovisiona una clínica nueva con roles Spatie teams y usuario `AdminIps` (contraseña aleatoria de 24 caracteres mostrada una sola vez).
+   - `php artisan clinica:create-landlord-admin operador@clinica.com --role=superadmin` crea o promueve un operador del Panel Landlord central (`/landlord`, protegido con `LANDLORD_REQUIRE_MFA=true` en staging/producción).
    - `php artisan clinica:create-superadmin admin@clinica.com --tenant=<subdominio>` genera o vincula un administrador adicional con contraseña aleatoria de 24 caracteres.
-   - `php artisan clinica:import-catalogs {cie10|cie11|cups} <archivo.csv|json>` importa catálogos oficiales SISPRO de forma idempotente.
+   - `php artisan clinica:import-catalogs {cie10|cie11|cups} <archivo.csv|json>` importa catálogos oficiales SISPRO de forma idempotente (también disponible desde `/landlord/catalogos`).
+   - `php artisan clinica:saas-reconcile-fluvia` (`02:30 COT`) y `php artisan clinica:saas-billing-cycle` (`06:00 COT`) ejecutan la reconciliación nocturna con Fluvia SaaS, emisión automática, ventana de gracia y auto-suspensión por mora.
    - `php artisan clinica:check-rips-deadlines` evalúa el semáforo de 22 días hábiles (incluyendo `RipsSinFactura` sin CUV) y envía alertas sin PHI (programado diariamente a las 07:30 `America/Bogota` mediante el servicio `scheduler` en producción).
    - El cliente MUV (`HttpMuvClient`) soporta `MUV_RIPS_MODE=gateway` (pasarela estándar) y `MUV_RIPS_MODE=docker` (API nativa Docker SISPRO `/api/Auth/LoginSISPRO` + `/api/PaquetesFevRips/CargarFevRips` / `CargarRipsSinFactura` con `xmlFevFile` en Base64).
 5. **Auditoría automatizada:** `bash bin/audit-docker-security.sh` (ejecutado también en GitHub Actions `.github/workflows/tests.yml`) y tests Pest en `tests/Feature/Security/EnvironmentAndSecurityTest.php`.

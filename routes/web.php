@@ -23,7 +23,9 @@ Route::middleware(['auth', 'verified', 'tenant:required'])->group(function (): v
     Route::livewire('consultorios', 'pages::consulting-rooms.index')->name('consulting-rooms.index');
     Route::livewire('medicos', 'pages::professionals.index')->name('professionals.index');
     Route::livewire('usuarios', 'pages::users.index')->name('users.index');
-    Route::livewire('especialistas', 'pages::specialists.index')->name('specialists.index');
+    Route::livewire('especialistas', 'pages::specialists.index')
+        ->middleware('feature:visiting_specialists')
+        ->name('specialists.index');
     Route::livewire('hce', 'pages::hce.index')->name('hce.index');
     Route::livewire('hce/paciente/{patient:uuid}', 'pages::hce.overview')->name('hce.overview');
     Route::livewire('hce/{encounter}', 'pages::hce.show')->name('hce.show');
@@ -34,15 +36,21 @@ Route::middleware(['auth', 'verified', 'tenant:required'])->group(function (): v
     Route::livewire('pacientes', 'pages::patients.index')->name('patients.index');
     Route::livewire('contratos', 'pages::contracts.index')->name('contracts.index');
     Route::livewire('catalogos', 'pages::catalogs.index')->name('catalogs.index');
-    Route::livewire('rips', 'pages::rips.index')->name('rips.index');
+    Route::livewire('rips', 'pages::rips.index')
+        ->middleware('feature:rips_muv')
+        ->name('rips.index');
     Route::get('rips/{transmission}/paquete-zip', [RipsPackageController::class, 'download'])
+        ->middleware('feature:rips_muv')
         ->name('rips.package.download');
     Route::livewire('auditoria', 'pages::audit.index')->name('audit.index');
 
     Route::get('integraciones/google-calendar/conectar', [GoogleCalendarOAuthController::class, 'redirect'])
+        ->middleware('feature:google_calendar')
         ->name('integrations.google-calendar.redirect');
     Route::get('integraciones/google-calendar/callback', [GoogleCalendarOAuthController::class, 'callback'])
+        ->middleware('feature:google_calendar')
         ->name('integrations.google-calendar.callback');
 });
 
+require __DIR__.'/landlord.php';
 require __DIR__.'/settings.php';

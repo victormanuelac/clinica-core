@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\EnforceClinicalSessionIdleTimeout;
+use App\Http\Middleware\EnsureLandlordTwoFactorConfirmed;
+use App\Http\Middleware\EnsureLandlordUser;
+use App\Http\Middleware\EnsureTenantFeatureEnabled;
 use App\Http\Middleware\ResolveTenantContext;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -35,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'tenant' => ResolveTenantContext::class,
+            'landlord' => EnsureLandlordUser::class,
+            'landlord.mfa' => EnsureLandlordTwoFactorConfirmed::class,
+            'feature' => EnsureTenantFeatureEnabled::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

@@ -9,6 +9,7 @@ use App\Enums\AuditAction;
 use App\Models\ConsultingRoom;
 use App\Models\Professional;
 use App\Models\User;
+use App\Services\Tenancy\TenantQuotaService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,6 +20,7 @@ readonly class SaveConsultingRoomAction
     public function __construct(
         private TenantContext $tenantContext,
         private RecordAuditLogAction $auditLog,
+        private TenantQuotaService $quotaService,
     ) {}
 
     /**
@@ -34,16 +36,22 @@ readonly class SaveConsultingRoomAction
      */
     public function handle(array $data, User $actor, ?ConsultingRoom $existing = null): ConsultingRoom
     {
-        $tenantId = $this->tenantContext->id();
+        $tenant = $this->tenantContext->get();
 
-        if ($tenantId === null) {
+        if ($tenant === null) {
             throw new RuntimeException('No hay clínica activa para gestionar consultorios.');
         }
 
+        $tenantId = $tenant->id;
         $code = mb_strtoupper(trim($data['code']));
         $name = trim($data['name']);
 
-        return DB::transaction(function () use ($data, $actor, $existing, $tenantId, $code, $name): ConsultingRoom {
+        return DB::transaction(function () use ($data, $actor, $existing, $tenant, $tenantId, $code, $name): ConsultingRoom {
+            $targetActive = (bool) ($data['is_active'] ?? true);
+
+            if ($targetActive && (! $existing instanceof ConsultingRoom || ! $existing->is_active)) {
+                $this->quotaService->assertCanAddConsultingRoom($tenant);
+            }
             $duplicateCode = ConsultingRoom::query()
                 ->where('code', $code)
                 ->when($existing instanceof ConsultingRoom, static fn ($q) => $q->where('id', '!=', $existing->id))

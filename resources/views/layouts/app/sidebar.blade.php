@@ -20,6 +20,12 @@
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
 
+                    @if (! app(\App\Support\Tenancy\TenantContext::class)->check() && auth()->user()?->isLandlord())
+                        <flux:sidebar.item icon="building-office-2" :href="route('landlord.dashboard')" :current="request()->routeIs('landlord.*')" wire:navigate>
+                            Panel Landlord
+                        </flux:sidebar.item>
+                    @endif
+
                     @if (app(\App\Support\Tenancy\TenantContext::class)->check())
                         @can('viewAny', \App\Models\Appointment::class)
                             <flux:sidebar.item icon="calendar-days" :href="route('agenda.index')" :current="request()->routeIs('agenda.index')" wire:navigate>
@@ -75,11 +81,18 @@
                             </flux:sidebar.item>
                         @endcan
 
-                        @can('viewAny', \App\Models\RipsTransmission::class)
-                            <flux:sidebar.item icon="shield-check" :href="route('rips.index')" :current="request()->routeIs('rips.*')" wire:navigate>
-                                FEV-RIPS y Fluvia
-                            </flux:sidebar.item>
-                        @endcan
+                        @php
+                            $activeTenantModel = app(\App\Support\Tenancy\TenantContext::class)->get();
+                            $hasRipsFeature = $activeTenantModel === null || app(\App\Services\Tenancy\TenantFeatureService::class)->hasFeature($activeTenantModel, 'rips_muv');
+                        @endphp
+
+                        @if ($hasRipsFeature)
+                            @can('viewAny', \App\Models\RipsTransmission::class)
+                                <flux:sidebar.item icon="shield-check" :href="route('rips.index')" :current="request()->routeIs('rips.*')" wire:navigate>
+                                    FEV-RIPS y Fluvia
+                                </flux:sidebar.item>
+                            @endcan
+                        @endif
 
                         @can('viewAny', \App\Models\AuditLog::class)
                             <flux:sidebar.item icon="eye" :href="route('audit.index')" :current="request()->routeIs('audit.*')" wire:navigate>

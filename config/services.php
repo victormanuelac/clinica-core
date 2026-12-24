@@ -47,6 +47,11 @@ return [
         'webhook_tolerance_seconds' => (int) env('FLUVIA_WEBHOOK_TOLERANCE_SECONDS', 300),
     ],
 
+    'fluvia_saas' => [
+        'driver' => env('FLUVIA_SAAS_DRIVER', env('FLUVIA_ERP_DRIVER', 'null')),
+        'webhook_tolerance_seconds' => (int) env('FLUVIA_SAAS_WEBHOOK_TOLERANCE_SECONDS', 300),
+    ],
+
     'dian' => [
         'driver' => env('DIAN_FEV_DRIVER', 'null'),
         'base_url' => env('DIAN_FEV_BASE_URL', ''),

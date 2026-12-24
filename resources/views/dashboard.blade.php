@@ -1,12 +1,49 @@
 @php
-    $hasActiveTenant = app(\App\Support\Tenancy\TenantContext::class)->check();
+    $activeTenant = app(\App\Support\Tenancy\TenantContext::class)->get();
+    $hasActiveTenant = $activeTenant !== null;
     $urgentRips = $hasActiveTenant && auth()->user()?->can('viewAny', \App\Models\RipsTransmission::class)
         ? app(\App\Services\Rips\RipsDeadlineAlertService::class)->urgentSummaryForActiveTenant()
         : ['urgent_count' => 0, 'red_count' => 0, 'orange_count' => 0, 'items' => []];
+    $activeSub = $hasActiveTenant && auth()->user()?->hasRole(\App\Enums\ClinicRole::AdminIps->value)
+        ? $activeTenant->currentSubscription()->first()
+        : null;
+    $isInBillingGrace = $activeSub !== null && $activeSub->status === \App\Enums\SubscriptionStatus::PastDue;
+    $graceOverdueInvoice = $isInBillingGrace
+        ? \App\Models\SaasInvoice::query()
+            ->where('tenant_subscription_id', $activeSub->id)
+            ->where('status', \App\Enums\SaasInvoiceStatus::Overdue->value)
+            ->latest('due_date')
+            ->first()
+        : null;
 @endphp
 
 <x-layouts::app :title="__('Dashboard')">
     <div class="flex h-full w-full flex-1 flex-col gap-6">
+        @if ($isInBillingGrace && $activeSub)
+            <div
+                role="alert"
+                data-test="dashboard-saas-grace-alert"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[2.5px] border-stark-dark bg-stark-warning-bg px-4 py-3 text-xs text-stark-dark shadow-brutal-sm"
+            >
+                <div class="space-y-1">
+                    <p class="font-display text-sm font-bold text-stark-dark">
+                        Aviso de facturación SaaS (Período de gracia activo)
+                    </p>
+                    <p class="text-stark-text">
+                        @if ($graceOverdueInvoice)
+                            Factura <span class="font-mono font-bold">{{ $graceOverdueInvoice->invoice_number ?? $graceOverdueInvoice->uuid }}</span> vencida el <span class="font-mono tabular-nums">{{ $graceOverdueInvoice->due_date->toDateString() }}</span>.
+                        @else
+                            Tu suscripción presenta una factura SaaS vencida.
+                        @endif
+                        @if ($activeSub->grace_ends_at)
+                            Fecha límite de gracia antes de suspensión automática: <strong class="font-mono tabular-nums">{{ $activeSub->grace_ends_at->setTimezone('America/Bogota')->format('Y-m-d') }}</strong>.
+                        @endif
+                    </p>
+                </div>
+                <x-status-badge variant="warning">Solo visible para Admin IPS</x-status-badge>
+            </div>
+        @endif
+
         @if ($urgentRips['urgent_count'] > 0)
             <div
                 role="alert"
@@ -20,7 +57,7 @@
                     <p class="text-stark-dark">
                         Críticas (rojo): <strong class="font-mono tabular-nums">{{ $urgentRips['red_count'] }}</strong>
                         · Alerta activa (naranja): <strong class="font-mono tabular-nums">{{ $urgentRips['orange_count'] }}</strong>
-                        — Facturas: <span class="font-mono">{{ implode(', ', array_column($urgentRips['items'], 'invoice_number')) }}</span>
+                        · Facturas: <span class="font-mono">{{ implode(', ', array_column($urgentRips['items'], 'invoice_number')) }}</span>
                     </p>
                 </div>
                 <x-stark-button variant="danger" size="sm" :href="route('rips.index')" wire:navigate>

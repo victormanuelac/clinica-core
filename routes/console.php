@@ -15,3 +15,11 @@ Schedule::command('clinica:check-rips-deadlines')
     ->dailyAt('07:30')
     ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
     ->withoutOverlapping();
+Schedule::command('clinica:saas-reconcile-fluvia')
+    ->dailyAt('02:30')
+    ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
+    ->withoutOverlapping();
+Schedule::command('clinica:saas-billing-cycle')
+    ->dailyAt('06:00')
+    ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
+    ->withoutOverlapping();
