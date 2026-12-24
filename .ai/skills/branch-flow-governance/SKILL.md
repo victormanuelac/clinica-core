@@ -72,9 +72,11 @@ git push -u origin <rama>
 gh pr create --base develop --head <rama> --title "<tipo>: <resumen conciso>" --body "<resumen + evidencia de compuertas>"
 ```
 
-### Verificación obligatoria del CI (repositorios privados GitHub Free)
-Como GitHub Free no impone branch protection en repos privados, el control de
-no fusionar en rojo es **regla estricta de proceso**:
+### Verificación obligatoria del CI y cuidado de cuota mensual (GitHub Free)
+Como GitHub Free tiene cuota limitada de minutos/mes y no impone branch protection
+en repos privados:
+- `.github/workflows/tests.yml` aplica `timeout-minutes: 8`, `concurrency: cancel-in-progress: true`, `paths-ignore` en documentación, caché de Composer y compuerta rápida (`pint`, `phpstan`, `ArchTest`, `unslop`, `audit-docker-security.sh`) en PR/`develop`, reservando el build Vite + suite completa Pest en GitHub para `main` y `workflow_dispatch` (ya que la suite completa Pest se exige en local antes del PR).
+- En todo PR que toque código, verificar siempre con `gh pr checks <numero_pr> --watch` antes de fusionar.
 
 ```bash
 gh pr checks <numero_pr> --watch
