@@ -6,10 +6,12 @@ use App\Actions\Clinic\SaveTenantUserAction;
 use App\Actions\Clinic\ToggleTenantUserStatusAction;
 use App\Enums\ClinicRole;
 use App\Models\Professional;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
@@ -76,7 +78,7 @@ return new #[Title('Usuarios y roles')] class extends Component
         $this->email = $target->email;
         $this->password = '';
         $this->roles = $target->roles->pluck('name')->map(static fn (mixed $r): string => (string) $r)->all();
-        $this->is_active = (bool) ($membership?->pivot->is_active ?? true);
+        $this->is_active = $this->membershipIsActive($membership, true);
         $this->showForm = true;
     }
 
@@ -137,7 +139,7 @@ return new #[Title('Usuarios y roles')] class extends Component
 
         $tenantId = app(TenantContext::class)->id();
         $membership = $target->tenants->firstWhere('id', $tenantId);
-        $currentlyActive = (bool) ($membership?->pivot->is_active ?? true);
+        $currentlyActive = $this->membershipIsActive($membership, true);
 
         $action->handle($target, ! $currentlyActive, $actor);
 
@@ -171,7 +173,7 @@ return new #[Title('Usuarios y roles')] class extends Component
 
         return $rows->filter(function (User $user) use ($tenantId, $term): bool {
             $membership = $user->tenants->firstWhere('id', $tenantId);
-            $isActive = (bool) ($membership?->pivot->is_active ?? false);
+            $isActive = $this->membershipIsActive($membership, false);
 
             if ($this->statusFilter === 'active' && ! $isActive) {
                 return false;
@@ -208,6 +210,21 @@ return new #[Title('Usuarios y roles')] class extends Component
         return Professional::query()
             ->pluck('rethus_number', 'user_id')
             ->all();
+    }
+
+    private function membershipIsActive(?Tenant $membership, bool $default): bool
+    {
+        if (! $membership instanceof Tenant) {
+            return $default;
+        }
+
+        $pivot = $membership->getRelationValue('pivot');
+
+        if (! $pivot instanceof Pivot) {
+            return $default;
+        }
+
+        return (bool) ($pivot->getAttribute('is_active') ?? $default);
     }
 
     private function findTenantUserOrFail(int $userId): User

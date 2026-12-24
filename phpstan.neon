@@ -14,8 +14,14 @@ parameters:
         - resources/views/pages/contracts/⚡index/index.php
         - resources/views/pages/catalogs/⚡index/index.php
         - resources/views/pages/agenda/⚡index/index.php
+        - resources/views/pages/agenda/⚡general/general.php
+        - resources/views/pages/agenda/⚡settings/settings.php
+        - resources/views/pages/consulting-rooms/⚡index/index.php
+        - resources/views/pages/professionals/⚡index/index.php
         - resources/views/pages/specialists/⚡index/index.php
+        - resources/views/pages/users/⚡index/index.php
         - resources/views/pages/hce/⚡index/index.php
+        - resources/views/pages/hce/⚡overview/overview.php
         - resources/views/pages/hce/⚡show/show.php
         - resources/views/pages/rips/⚡index/index.php
         - resources/views/pages/audit/⚡index/index.php

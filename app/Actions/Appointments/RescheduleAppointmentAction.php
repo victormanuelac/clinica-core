@@ -81,16 +81,21 @@ readonly class RescheduleAppointmentAction
                         ]);
                     }
 
-                    $localDate = $startsAt->setTimezone($tenant->timezone)->startOfDay();
-                    $endDate = ($schedule->end_date ?? $schedule->start_date)->startOfDay();
+                    $localDateStr = $startsAt->setTimezone($tenant->timezone)->toDateString();
+                    $startDateStr = $schedule->start_date->toDateString();
+                    $endDateStr = ($schedule->end_date ?? $schedule->start_date)->toDateString();
 
-                    if ($localDate->lt($schedule->start_date->startOfDay()) || $localDate->gt($endDate)) {
+                    if ($localDateStr < $startDateStr || $localDateStr > $endDateStr) {
                         throw ValidationException::withMessages([
                             'starts_at' => 'La nueva fecha queda por fuera del rango autorizado para la jornada del especialista visitante.',
                         ]);
                     }
                 }
             }
+
+            $consultingRoom = array_key_exists('consulting_room', $data)
+                ? (trim((string) $data['consulting_room']) !== '' ? trim((string) $data['consulting_room']) : null)
+                : $locked->consulting_room;
 
             $settings = ClinicScheduleSetting::resolveForCurrentTenant($tenant->id);
 
@@ -109,20 +114,42 @@ readonly class RescheduleAppointmentAction
                         'starts_at' => 'El profesional ya tiene otra cita programada que se cruza con ese horario.',
                     ]);
                 }
+
+                if ($consultingRoom !== null) {
+                    $roomOverlap = Appointment::query()
+                        ->where('consulting_room', $consultingRoom)
+                        ->active()
+                        ->where('id', '!=', $locked->id)
+                        ->where('starts_at', '<', $endsAt)
+                        ->where('ends_at', '>', $startsAt)
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($roomOverlap) {
+                        throw ValidationException::withMessages([
+                            'consulting_room' => sprintf('El consultorio %s ya está ocupado en ese horario.', $consultingRoom),
+                        ]);
+                    }
+                }
             }
 
             $previousStartsAt = $locked->starts_at->toIso8601String();
             $previousProfessionalId = $locked->professional_id;
-            $consultingRoom = array_key_exists('consulting_room', $data)
-                ? (trim((string) $data['consulting_room']) !== '' ? trim((string) $data['consulting_room']) : null)
-                : $locked->consulting_room;
+            $previousGoogleEventId = $locked->google_event_id;
+            $professionalChanged = $previousProfessionalId !== $professional->id;
 
-            $locked->update([
+            $updatePayload = [
                 'professional_id' => $professional->id,
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'consulting_room' => $consultingRoom,
-            ]);
+            ];
+
+            if ($professionalChanged && $previousGoogleEventId !== null) {
+                $updatePayload['google_event_id'] = null;
+            }
+
+            $locked->update($updatePayload);
 
             $this->auditLog->handle(
                 action: AuditAction::Update,
@@ -139,7 +166,12 @@ readonly class RescheduleAppointmentAction
                 tenantId: $tenant->id,
             );
 
-            SyncAppointmentToGoogleCalendarJob::dispatch($tenant->id, $locked->id)->afterCommit();
+            SyncAppointmentToGoogleCalendarJob::dispatch(
+                $tenant->id,
+                $locked->id,
+                $professionalChanged ? $previousProfessionalId : null,
+                $professionalChanged ? $previousGoogleEventId : null,
+            )->afterCommit();
 
             return $locked;
         });

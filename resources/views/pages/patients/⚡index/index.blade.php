@@ -22,7 +22,7 @@
 
     <x-stark-validation-summary />
 
-    @can('create', \App\Models\Patient::class)
+    @can('viewAny', \App\Models\Patient::class)
         <x-stark-card contentClass="p-4">
             <form wire:submit="interpretScan" class="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div class="flex-1">
@@ -120,13 +120,39 @@
                         @foreach ($this->affiliationRegimes as $regime)
                             <option value="{{ $regime->value }}">{{ $regime->label() }}</option>
                         @endforeach
-                    </x-select>
+                    </x-stark-select>
 
                     <x-stark-input
                         name="eps_code"
                         wire:model="eps_code"
                         label="Código EPS (opcional)"
                         placeholder="EPS010"
+                    />
+
+                    <x-stark-input
+                        name="vida_code"
+                        wire:model="vida_code"
+                        label="Código VIDA (IHCE / RIPS 2026)"
+                        placeholder="VIDA-CO-2026-0001"
+                    />
+
+                    <x-stark-input
+                        name="municipality_code"
+                        wire:model="municipality_code"
+                        label="Municipio DANE"
+                        placeholder="76001"
+                    />
+
+                    <x-stark-select name="zone_code" wire:model="zone_code" label="Zona territorial">
+                        <option value="01">01 · Urbana</option>
+                        <option value="02">02 · Rural</option>
+                    </x-stark-select>
+
+                    <x-stark-input
+                        name="address"
+                        wire:model="address"
+                        label="Dirección de residencia (cifrada)"
+                        placeholder="Cra 10 # 20-30"
                     />
 
                     <div class="sm:col-span-2">
@@ -176,8 +202,8 @@
                 <x-stark-search
                     name="searchDocument"
                     wire:model.live.debounce.200ms="searchDocument"
-                    placeholder="Buscar por número de documento exacto"
-                    ariaLabel="Buscar paciente por documento"
+                    placeholder="Buscar por documento o nombre del paciente"
+                    ariaLabel="Buscar paciente por documento o nombre"
                 />
             </div>
 
@@ -208,7 +234,8 @@
                                 {{ $patient->full_name_encrypted }}
                             </td>
                             <td class="px-4 py-3 font-mono text-xs tabular-nums text-stark-muted">
-                                {{ $patient->age() }} años / {{ $patient->biological_sex->value }}
+                                <p>{{ $patient->age() }} años / {{ $patient->biological_sex->value }}</p>
+                                <p class="text-[11px]">Nac: {{ $patient->birth_date->format('Y-m-d') }}</p>
                             </td>
                             <td class="px-4 py-3 text-xs text-stark-muted">
                                 {{ $patient->affiliation_regime?->label() ?? 'Sin régimen' }}

@@ -30,32 +30,41 @@ Todo módulo funcional debe seguir estrictamente esta estructura:
 5. **Verification (`tests/Feature`, `tests/Unit`, `tests/ArchTest.php`):**
    - Ninguna historia de usuario del MVP (`docs/07_planificacion_mvp_y_backlog.md`) se considera terminada sin tests en verde, `pint --test` y `larastan` limpios.
 
-## 3. Estructura de Directorios Sugerida (`app/`)
+## 3. Estructura Real de Directorios (`app/` y `resources/views/pages/`)
 
 ```text
 app/
 ├── Actions/
-│   ├── Appointments/      # Agendamiento, especialistas visitantes, sync Gmail
-│   ├── Clinical/          # Apertura, evolución, cierre inmutable y notas aclaratorias HCE
-│   ├── BillingRips/       # Generación JSON RIPS, envío MUV, CUV, Notas de Ajuste
-│   └── ErpSync/           # Orquestación asíncrona hacia Fluvia ERP
-├── Contracts/             # Interfaces de integraciones externas
-├── Data/                  # DTOs readonly tipados entre capas
-├── Enums/                 # Estados de cita, tipo documento, estado MUV, roles
+│   ├── Appointments/      # Agendamiento, reprogramación, estados y ajustes horarios
+│   ├── Audit/             # Bitácora inmutable de auditoría sin PHI
+│   ├── Calendar/          # Conexión, pausa y desvinculación Google Calendar OAuth2
+│   ├── Clinic/            # Consultorios, médicos y usuarios/roles por sede
+│   ├── Clinical/          # Apertura, evolución SOAP, cierre SHA-256, addenda, consentimientos y PDFs
+│   ├── Contracts/         # Contratos pagadores con CUCON
+│   ├── Integrations/      # Conexión Fluvia, recaudos, consumos, reintentos y webhooks HMAC
+│   ├── Patients/          # Registro y edición de pacientes cifrados (Ley 1581)
+│   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas RS y paquete ZIP
+│   ├── Specialists/       # Jornadas visitantes recurrentes y liquidación de honorarios CxP
+│   └── Tenancy/           # Aprovisionamiento multi-tenant
+├── Console/Commands/      # clinica:create-tenant, create-superadmin, import-catalogs, check-rips-deadlines, pilot-readiness
+├── Contracts/             # Interfaces de integraciones externas y renderizador PDF (Dompdf)
+├── Data/                  # DTOs readonly tipados entre capas (cero PHI hacia externos)
+├── Enums/                 # Estados de cita, tipo documento, estado MUV, roles, permisos, auditoría
 ├── Http/
-│   ├── Controllers/
-│   ├── Middleware/        # Resolución de tenant, equipo Spatie, headers de seguridad
-│   └── Requests/
-├── Jobs/                  # Jobs idempotentes con reintentos exponenciales
-├── Livewire/
-│   ├── Agenda/
-│   ├── ClinicalRecord/
-│   ├── BillingRips/
-│   └── Specialists/
-├── Models/
-├── Policies/
-└── Services/
-    └── Integrations/      # Fluvia, MUV Docker API, DIAN Salud, Google Calendar, IHCE
+│   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, webhooks Fluvia
+│   └── Middleware/        # ResolveTenantContext, EnforceClinicalSessionIdleTimeout, SecurityHeaders
+├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (rips, integrations)
+├── Livewire/Concerns/     # Traits compartidos de módulos MFC (HasUnifiedProfessionalsModule)
+├── Models/                # 19 modelos con BelongsToTenant + 4 globales (Tenant, User, DiagnosisCode, CupsProcedure)
+├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI
+├── Policies/              # 12 Policies multi-tenant con verificación explícita de tenant_id
+├── Services/              # AgendaCalendarDataService, DompdfClinicalPdfRenderer, RIPS/MUV/DIAN y Fluvia/Google
+└── Support/               # Logging JSON anti-PHI, calendario Emiliani, QR, parser cédula, signos vitales
+
+resources/views/pages/     # Páginas Livewire 4 MFC/SFC (agenda, agenda/general, agenda/ajustes,
+                           # consultorios, medicos, especialistas, usuarios, hce, hce/overview,
+                           # hce/show, pacientes, contratos, catalogos, rips, auditoria, settings)
+tests/Feature/ArchTest.php # Pruebas de arquitectura Pest (strict_types, readonly Actions, Models, Enums)
 ```
 
 ## 4. Configuración Crítica Inicial (Sprint 0)
@@ -82,6 +91,10 @@ app/
 
 # Suite completa de pruebas (Feature, Unit, Architecture)
 php artisan test
+
+# Higiene UI Stark Sand (0 hallazgos) y auditoría Docker/Seguridad (30/30 OK)
+node .ai/skills/unslop/scripts/detect.js --platform web resources/views resources/css
+bash bin/audit-docker-security.sh
 
 # Actualizar guías e instrucciones tras cambios en composer.lock o .ai/guidelines/
 php artisan boost:update

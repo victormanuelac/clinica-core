@@ -7,6 +7,7 @@ use App\Enums\ClinicRole;
 use App\Enums\EncounterStatus;
 use App\Enums\EncounterType;
 use App\Models\AuditLog;
+use App\Models\ClinicalAddendum;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalEvolution;
 use App\Models\ConsultingRoom;
@@ -59,12 +60,20 @@ test('opening HCE from index links to patient overview with all visits and no fo
             'closed_at' => now()->subDays(5)->addMinutes(25),
         ]);
 
-        ClinicalEvolution::factory()->for($tenant)->create([
+        $closedEvolution = ClinicalEvolution::factory()->for($tenant)->create([
             'encounter_id' => $closedEncounter->id,
             'chief_complaint_encrypted' => 'Cefalea tensional crónica',
             'personal_history_encrypted' => 'Migraña desde 2020',
             'active_medications_encrypted' => 'Propranolol 40 mg/día',
             'analysis_encrypted' => 'Evolución estable sin signos de alarma',
+        ]);
+
+        ClinicalAddendum::factory()->for($tenant)->create([
+            'evolution_id' => $closedEvolution->id,
+            'encounter_id' => $closedEncounter->id,
+            'author_user_id' => $doctorUser->id,
+            'reason' => 'Aclaración de seguimiento',
+            'addendum_text_encrypted' => 'Control ambulatorio confirmado sin signos de alarma.',
         ]);
 
         $openEncounter = ClinicalEncounter::factory()->for($tenant)->create([
@@ -82,7 +91,7 @@ test('opening HCE from index links to patient overview with all visits and no fo
             ->assertSee(route('hce.overview', ['patient' => $patient]))
             ->assertSee('Abrir HCE');
 
-        // Vista general muestra todas las visitas y antecedentes, SIN formulario de consulta activo al entrar
+        // Vista general muestra todas las visitas, addenda y enlace PDF summary válido, SIN formulario activo al entrar
         Livewire::test('pages::hce.overview', ['patient' => $patient])
             ->assertSee('Valeria Cardona Ruiz')
             ->assertSee('Dipirona')
@@ -90,6 +99,9 @@ test('opening HCE from index links to patient overview with all visits and no fo
             ->assertSee('Propranolol 40 mg/día')
             ->assertSee('HCE-2026-0001')
             ->assertSee('Cefalea tensional crónica')
+            ->assertSee('Aclaración de seguimiento')
+            ->assertSee('Control ambulatorio confirmado sin signos de alarma.')
+            ->assertSee(route('clinical-documents.download', ['encounter' => $closedEncounter, 'type' => 'summary']))
             ->assertSee('HCE-2026-0002')
             ->assertSet('showConsultationForm', false)
             ->assertDontSee('Abrir nueva consulta clínica')

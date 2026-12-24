@@ -9,6 +9,7 @@ use App\Actions\Clinic\ToggleProfessionalStatusAction;
 use App\Actions\Specialists\SaveVisitScheduleAction;
 use App\Actions\Specialists\SettleVisitingScheduleFeesAction;
 use App\Actions\Specialists\TransitionVisitScheduleStatusAction;
+use App\Enums\ClinicPermission;
 use App\Enums\ProfessionalContractType;
 use App\Enums\VisitScheduleStatus;
 use App\Models\ConsultingRoom;
@@ -20,6 +21,7 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -248,7 +250,7 @@ trait HasUnifiedProfessionalsModule
         } else {
             $rules['name'] = ['required', 'string', 'max:255'];
             $rules['email'] = ['required', 'email', 'max:255'];
-            $rules['password'] = ['required', 'string', 'min:8'];
+            $rules['password'] = ['required', 'string', 'min:8', Password::default()];
         }
 
         $validated = $this->validate($rules);
@@ -334,6 +336,19 @@ trait HasUnifiedProfessionalsModule
             abort(403);
         }
 
+        if (! $user->canAny([
+            ClinicPermission::AppointmentsManage->value,
+            ClinicPermission::TenantSettingsManage->value,
+        ])) {
+            $ownProfessional = Professional::query()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if (! $ownProfessional instanceof Professional || $ownProfessional->id !== (int) $validated['professional_id']) {
+                abort(403, 'Solo puedes programar jornadas para tu propio perfil de especialista visitante.');
+            }
+        }
+
         $recurrenceRule = match ($validated['recurrence_preset']) {
             'first_third_friday' => ['frequency' => 'monthly', 'weekdays' => ['FR'], 'ordinals' => [1, 3], 'label' => '1er y 3er viernes'],
             'last_saturday' => ['frequency' => 'monthly', 'weekdays' => ['SA'], 'ordinals' => [-1], 'label' => 'Último sábado del mes'],
@@ -387,7 +402,7 @@ trait HasUnifiedProfessionalsModule
     public function settleFees(int $scheduleId, SettleVisitingScheduleFeesAction $action): void
     {
         $schedule = SpecialistVisitSchedule::query()->findOrFail($scheduleId);
-        $this->authorize('update', $schedule);
+        $this->authorize('settleFees', $schedule);
 
         $user = Auth::user();
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Integrations;
 
 use App\Contracts\Integrations\FluviaClientInterface;
+use App\Data\Integrations\Fluvia\FluviaInventoryConsumptionPayload;
 use App\Data\Integrations\Fluvia\FluviaInvoiceSyncPayload;
 use App\Data\Integrations\Fluvia\FluviaReceiptPayload;
 use App\Data\Integrations\Fluvia\FluviaThirdPartyPayload;
@@ -55,6 +56,15 @@ class NullFluviaClient implements FluviaClientInterface
     ): array {
         return [
             'fluvia_payable_id' => 'fluvia_cxp_'.substr(sha1($payload->scheduleReference), 0, 10),
+        ];
+    }
+
+    public function recordInventoryConsumption(
+        ErpConnection $connection,
+        FluviaInventoryConsumptionPayload $payload,
+    ): array {
+        return [
+            'fluvia_movement_id' => 'fluvia_inv_'.substr(sha1($payload->idempotencyKey), 0, 10),
         ];
     }
 }

@@ -171,7 +171,7 @@ class SubmitRipsToMuvJob implements ShouldQueue
 
                 if ($actor instanceof User) {
                     $auditLog->handle(
-                        action: AuditAction::Update,
+                        action: AuditAction::RipsSubmit,
                         auditable: $locked,
                         actor: $actor,
                         metadata: [

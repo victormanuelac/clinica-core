@@ -489,14 +489,16 @@
                                                 </x-stark-button>
                                             @endif
                                             @if (in_array($schedule->status, [\App\Enums\VisitScheduleStatus::Confirmed, \App\Enums\VisitScheduleStatus::Completed], true) && $schedule->settled_at === null)
-                                                <x-stark-button
-                                                    variant="brand"
-                                                    size="sm"
-                                                    wire:click="settleFees({{ $schedule->id }})"
-                                                    data-test="settle-schedule-{{ $schedule->id }}"
-                                                >
-                                                    Liquidar honorarios
-                                                </x-stark-button>
+                                                @can('settleFees', $schedule)
+                                                    <x-stark-button
+                                                        variant="brand"
+                                                        size="sm"
+                                                        wire:click="settleFees({{ $schedule->id }})"
+                                                        data-test="settle-schedule-{{ $schedule->id }}"
+                                                    >
+                                                        Liquidar honorarios
+                                                    </x-stark-button>
+                                                @endcan
                                             @endif
                                         </div>
                                     @endcan

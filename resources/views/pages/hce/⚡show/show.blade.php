@@ -181,9 +181,11 @@
                             <p class="font-display text-base font-bold text-stark-dark">{{ $patient->full_name_encrypted }}</p>
                             <p class="font-mono text-xs tabular-nums text-stark-muted">
                                 {{ $patient->document_type->value }} {{ $patient->document_number_encrypted }}
+                                · F. nac. {{ $patient->birth_date->format('Y-m-d') }}
                             </p>
                             <p class="text-xs text-stark-muted">
-                                EPS: {{ $patient->eps_code ?? 'Particular / Sin asignar' }}
+                                {{ $patient->affiliation_regime?->label() ?? 'Sin régimen' }}
+                                · EPS: {{ $patient->eps_code ?? 'Particular / Sin asignar' }}
                                 @if ($patient->vida_code)
                                     · VIDA {{ $patient->vida_code }}
                                 @endif
@@ -447,6 +449,11 @@
                                     <span class="font-mono font-bold tabular-nums text-stark-brand">{{ $proc['cups_code'] }}</span>
                                     <span class="mx-1 text-stark-border">·</span>
                                     <span class="text-stark-text">{{ $proc['description'] }}</span>
+                                    @if ($proc['unit_value'] !== null && $proc['unit_value'] !== '')
+                                        <span class="ml-1 font-mono font-semibold tabular-nums text-stark-dark">
+                                            ($ {{ number_format((float) $proc['unit_value'], 0, ',', '.') }})
+                                        </span>
+                                    @endif
                                 </div>
                                 @if (! $isLocked)
                                     <x-stark-button type="button" variant="danger" size="sm" wire:click="removeProcedure({{ $idx }})">
@@ -458,9 +465,32 @@
                     </div>
 
                     {{-- Fórmula médica --}}
+                    @php
+                        $allowsRx = $encounter->encounter_type->allowsPrescriptions();
+                        $hasPreviousRx = $this->previousEncounter?->evolution?->prescriptions_encrypted !== null
+                            && $this->previousEncounter->evolution->prescriptions_encrypted !== [];
+                    @endphp
                     <div class="space-y-2 border-t-2 border-stark-border pt-3">
-                        <p class="font-display text-xs font-bold text-stark-dark">Fórmula médica</p>
-                        @if (! $isLocked)
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="font-display text-xs font-bold text-stark-dark">Fórmula médica</p>
+                            @if (! $isLocked && $allowsRx && $hasPreviousRx)
+                                <x-stark-button
+                                    type="button"
+                                    variant="white"
+                                    size="sm"
+                                    wire:click="repeatPreviousPrescriptions"
+                                    data-test="repeat-previous-rx"
+                                >
+                                    Repetir fórmula previa
+                                </x-stark-button>
+                            @endif
+                        </div>
+
+                        @if (! $allowsRx)
+                            <div role="alert" class="rounded-sm border-2 border-stark-warning bg-stark-warning-bg px-3 py-2 text-xs font-semibold text-stark-warning" data-test="teleorientation-rx-blocked">
+                                Res. 1644/2026: La modalidad Teleorientación no permite prescripción de medicamentos.
+                            </div>
+                        @elseif (! $isLocked)
                             <div class="grid gap-2 sm:grid-cols-2">
                                 <x-stark-input name="newMedication" wire:model="newMedication" label="Medicamento" placeholder="Losartán 50 mg" />
                                 <x-stark-input name="newDosage" wire:model="newDosage" label="Dosis" placeholder="1 tableta" />
@@ -527,23 +557,25 @@
                     <div class="space-y-2 border-t-2 border-stark-border pt-3">
                         <p class="font-display text-xs font-bold text-stark-dark">Salidas clínicas PDF y QR</p>
                         <div class="grid gap-2 sm:grid-cols-2">
-                            <x-stark-button
-                                :href="route('clinical-documents.download', ['encounter' => $encounter, 'type' => 'prescription'])"
-                                variant="secondary"
-                                size="sm"
-                                data-test="download-rx-pdf"
-                            >
-                                Fórmula PDF
-                            </x-stark-button>
-                            <x-stark-button
-                                :href="route('clinical-documents.print', ['encounter' => $encounter, 'type' => 'prescription'])"
-                                target="_blank"
-                                rel="noopener"
-                                variant="white"
-                                size="sm"
-                            >
-                                Imprimir fórmula + QR
-                            </x-stark-button>
+                            @if ($allowsRx)
+                                <x-stark-button
+                                    :href="route('clinical-documents.download', ['encounter' => $encounter, 'type' => 'prescription'])"
+                                    variant="secondary"
+                                    size="sm"
+                                    data-test="download-rx-pdf"
+                                >
+                                    Fórmula PDF
+                                </x-stark-button>
+                                <x-stark-button
+                                    :href="route('clinical-documents.print', ['encounter' => $encounter, 'type' => 'prescription'])"
+                                    target="_blank"
+                                    rel="noopener"
+                                    variant="white"
+                                    size="sm"
+                                >
+                                    Imprimir fórmula + QR
+                                </x-stark-button>
+                            @endif
                             <x-stark-button
                                 :href="route('clinical-documents.download', ['encounter' => $encounter, 'type' => 'orders'])"
                                 variant="secondary"
@@ -552,11 +584,29 @@
                                 Órdenes PDF
                             </x-stark-button>
                             <x-stark-button
+                                :href="route('clinical-documents.print', ['encounter' => $encounter, 'type' => 'orders'])"
+                                target="_blank"
+                                rel="noopener"
+                                variant="white"
+                                size="sm"
+                            >
+                                Imprimir órdenes + QR
+                            </x-stark-button>
+                            <x-stark-button
                                 :href="route('clinical-documents.download', ['encounter' => $encounter, 'type' => 'summary'])"
                                 variant="dark"
                                 size="sm"
                             >
                                 Resumen HCE PDF
+                            </x-stark-button>
+                            <x-stark-button
+                                :href="route('clinical-documents.print', ['encounter' => $encounter, 'type' => 'summary'])"
+                                target="_blank"
+                                rel="noopener"
+                                variant="white"
+                                size="sm"
+                            >
+                                Imprimir resumen + QR
                             </x-stark-button>
                         </div>
                     </div>

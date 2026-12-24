@@ -1,5 +1,34 @@
+@php
+    $hasActiveTenant = app(\App\Support\Tenancy\TenantContext::class)->check();
+    $urgentRips = $hasActiveTenant && auth()->user()?->can('viewAny', \App\Models\RipsTransmission::class)
+        ? app(\App\Services\Rips\RipsDeadlineAlertService::class)->urgentSummaryForActiveTenant()
+        : ['urgent_count' => 0, 'red_count' => 0, 'orange_count' => 0, 'items' => []];
+@endphp
+
 <x-layouts::app :title="__('Dashboard')">
     <div class="flex h-full w-full flex-1 flex-col gap-6">
+        @if ($urgentRips['urgent_count'] > 0)
+            <div
+                role="alert"
+                data-test="dashboard-rips-escalation"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[2.5px] border-stark-dark bg-stark-danger-bg px-4 py-3 text-xs text-stark-danger shadow-brutal-sm"
+            >
+                <div class="space-y-1">
+                    <p class="font-display text-sm font-bold text-stark-danger">
+                        Escalamiento urgente FEV-RIPS (Plazo legal 22 días hábiles): {{ $urgentRips['urgent_count'] }} factura(s) en riesgo de glosa
+                    </p>
+                    <p class="text-stark-dark">
+                        Críticas (rojo): <strong class="font-mono tabular-nums">{{ $urgentRips['red_count'] }}</strong>
+                        · Alerta activa (naranja): <strong class="font-mono tabular-nums">{{ $urgentRips['orange_count'] }}</strong>
+                        — Facturas: <span class="font-mono">{{ implode(', ', array_column($urgentRips['items'], 'invoice_number')) }}</span>
+                    </p>
+                </div>
+                <x-stark-button variant="danger" size="sm" :href="route('rips.index')" wire:navigate>
+                    Atender tablero RIPS
+                </x-stark-button>
+            </div>
+        @endif
+
         <div class="flex flex-wrap items-start justify-between gap-4 border-b-[2.5px] border-stark-dark pb-4">
             <div>
                 {{-- unslop-anything-ignore heavy-weight --}}
@@ -12,7 +41,11 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <x-status-badge variant="success">Multi-tenant activo</x-status-badge>
+                @if ($hasActiveTenant)
+                    <x-status-badge variant="success">Multi-tenant activo</x-status-badge>
+                @else
+                    <x-status-badge variant="neutral">Dominio central</x-status-badge>
+                @endif
                 <x-status-badge variant="info">Res. 948 / 2026</x-status-badge>
             </div>
         </div>

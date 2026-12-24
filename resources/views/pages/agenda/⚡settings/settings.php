@@ -27,7 +27,7 @@ return new #[Title('Ajustes de agenda')] class extends Component
     public bool $allow_double_booking = false;
 
     /**
-     * @var array<string, array{enabled: bool, shifts: array<int, array{start: string, end: string}>}>
+     * @var array<int|string, array{enabled: bool, shifts: array<int, array{start: string, end: string}>}>
      */
     public array $business_hours = [];
 
@@ -49,8 +49,8 @@ return new #[Title('Ajustes de agenda')] class extends Component
         $this->authorize('update', ClinicScheduleSetting::class);
 
         $current = $this->business_hours[$dayKey] ?? ['enabled' => false, 'shifts' => []];
-        $nextEnabled = ! (bool) ($current['enabled'] ?? false);
-        $shifts = is_array($current['shifts'] ?? null) ? $current['shifts'] : [];
+        $nextEnabled = ! $current['enabled'];
+        $shifts = $current['shifts'];
 
         if ($nextEnabled && $shifts === []) {
             $shifts = [['start' => '08:00', 'end' => '17:00']];
@@ -67,7 +67,7 @@ return new #[Title('Ajustes de agenda')] class extends Component
         $this->authorize('update', ClinicScheduleSetting::class);
 
         $current = $this->business_hours[$dayKey] ?? ['enabled' => true, 'shifts' => []];
-        $shifts = is_array($current['shifts'] ?? null) ? $current['shifts'] : [];
+        $shifts = $current['shifts'];
         $shifts[] = ['start' => '14:00', 'end' => '18:00'];
 
         $this->business_hours[$dayKey] = [
@@ -81,12 +81,12 @@ return new #[Title('Ajustes de agenda')] class extends Component
         $this->authorize('update', ClinicScheduleSetting::class);
 
         $current = $this->business_hours[$dayKey] ?? ['enabled' => false, 'shifts' => []];
-        $shifts = is_array($current['shifts'] ?? null) ? $current['shifts'] : [];
+        $shifts = $current['shifts'];
         unset($shifts[$index]);
         $shifts = array_values($shifts);
 
         $this->business_hours[$dayKey] = [
-            'enabled' => $shifts !== [] && (bool) ($current['enabled'] ?? false),
+            'enabled' => $shifts !== [] && $current['enabled'],
             'shifts' => $shifts,
         ];
     }
@@ -137,7 +137,7 @@ return new #[Title('Ajustes de agenda')] class extends Component
     }
 
     /**
-     * @return array<string, string>
+     * @return array<int, string>
      */
     #[Computed]
     public function weekdayLabels(): array

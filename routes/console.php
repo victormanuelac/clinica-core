@@ -11,3 +11,7 @@ Artisan::command('inspire', function (): void {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+Schedule::command('clinica:check-rips-deadlines')
+    ->dailyAt('07:30')
+    ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
+    ->withoutOverlapping();

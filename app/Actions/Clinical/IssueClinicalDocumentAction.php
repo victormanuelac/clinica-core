@@ -33,6 +33,10 @@ readonly class IssueClinicalDocumentAction
             throw new RuntimeException('No hay clínica activa válida para emitir documentos clínicos.');
         }
 
+        if ($documentType === ClinicalDocumentType::Prescription && ! $encounter->encounter_type->allowsPrescriptions()) {
+            throw new RuntimeException('La teleorientación no habilita emisión de fórmulas médicas (Res. 1644 de 2026).');
+        }
+
         return DB::transaction(function () use ($encounter, $documentType, $actor, $tenant): ClinicalDocumentToken {
             $lockedEncounter = ClinicalEncounter::query()
                 ->with(['professional', 'evolution'])

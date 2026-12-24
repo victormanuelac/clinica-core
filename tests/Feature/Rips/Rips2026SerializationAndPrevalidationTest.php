@@ -149,7 +149,7 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
         /** @var array<string, mixed> $json */
         $json = json_decode($decrypted, true, 512, JSON_THROW_ON_ERROR);
 
-        expect($json['numDocumentoIdObligado'])->toBe('9012345678')
+        expect($json['numDocumentoIdObligado'])->toBe('901234567')
             ->and($json['numFactura'])->toBe('CLIN10452')
             ->and($json['tipoNota'])->toBeNull()
             ->and($json['usuarios'][0]['codigoVIDA'])->toBe('VIDA-CO-2026-0001928374')
@@ -157,6 +157,7 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['cucon'])->toBe('CUCON-SIIFA-2026-00491')
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipal'])->toBe('I10X')
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipalCIE11'])->toBe('BA00')
+            ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoRelacionado1'])->toBeNull()
             ->and($json['usuarios'][0]['servicios']['medicamentos'][0]['valorDispensacion'])->toBe(25000);
 
         // Escenario RIPS sin factura y Nota de Ajuste RS

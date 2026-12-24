@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -61,6 +62,14 @@ class PayerContract extends Model
             'valid_until' => 'immutable_date',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return HasMany<PayerContractTariff, $this>
+     */
+    public function tariffs(): HasMany
+    {
+        return $this->hasMany(PayerContractTariff::class);
     }
 
     public function isValidOn(?CarbonInterface $date = null): bool

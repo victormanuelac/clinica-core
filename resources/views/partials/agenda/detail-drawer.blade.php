@@ -206,14 +206,31 @@
 
                         @can('update', $selectedAppointment)
                             @if ((float) $selectedAppointment->copay_amount > 0.0 && $selectedAppointment->status !== \App\Enums\AppointmentStatus::Cancelled && $this->erpConnection?->canDispatch())
-                                <x-stark-button
-                                    type="button"
-                                    variant="accent"
-                                    size="sm"
-                                    wire:click="collectCopayToFluvia({{ $selectedAppointment->id }}, 'efectivo')"
-                                >
-                                    Cobrar COP {{ number_format((float) $selectedAppointment->copay_amount, 0, ',', '.') }}
-                                </x-stark-button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label for="copay-method-drawer" class="sr-only">Medio de pago del recaudo</label>
+                                    <select
+                                        id="copay-method-drawer"
+                                        wire:model="copayPaymentMethod"
+                                        class="rounded-sm border-2 border-stark-dark bg-stark-surface px-2.5 py-1.5 text-xs font-medium text-stark-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
+                                    >
+                                        <option value="efectivo">Efectivo</option>
+                                        <option value="transferencia">Transferencia bancaria</option>
+                                        <option value="nequi">Nequi</option>
+                                        <option value="daviplata">Daviplata</option>
+                                        <option value="dale">Dale!</option>
+                                        <option value="qr">QR</option>
+                                        <option value="tarjeta">Tarjeta</option>
+                                    </select>
+                                    <x-stark-button
+                                        type="button"
+                                        variant="accent"
+                                        size="sm"
+                                        wire:click="collectCopayToFluvia({{ $selectedAppointment->id }})"
+                                        data-test="drawer-collect-copay-{{ $selectedAppointment->id }}"
+                                    >
+                                        Cobrar COP {{ number_format((float) $selectedAppointment->copay_amount, 0, ',', '.') }}
+                                    </x-stark-button>
+                                </div>
                             @endif
 
                             @if ($selectedAppointment->status === \App\Enums\AppointmentStatus::Scheduled)

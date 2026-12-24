@@ -9,6 +9,7 @@ use App\Actions\Rips\QueueRipsForMuvAction;
 use App\Actions\Rips\RequeueRipsTransmissionAction;
 use App\Contracts\Rips\MuvClientInterface;
 use App\Data\Rips\MuvSubmissionResult;
+use App\Enums\AuditAction;
 use App\Enums\ClinicRole;
 use App\Enums\ColombianDocumentType;
 use App\Enums\DiagnosisConfirmationType;
@@ -19,6 +20,7 @@ use App\Enums\EncounterStatus;
 use App\Enums\MuvStatus;
 use App\Enums\RipsOperationType;
 use App\Jobs\Rips\SubmitRipsToMuvJob;
+use App\Models\AuditLog;
 use App\Models\ClinicalDiagnosis;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalEvolution;
@@ -30,10 +32,13 @@ use App\Models\Professional;
 use App\Models\RipsTransmission;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\RipsDeadlineAlertNotification;
 use App\Support\Tenancy\TenantContext;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -228,13 +233,25 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
             ->and($rejected->validationErrors->first()?->rule_code)->toBe('RVC060')
             ->and($rejected->validationErrors->first()?->friendly_hint)->toContain('Nota de Ajuste RS');
 
-        $note = app(IssueRipsAdjustmentNoteAction::class)->handle($rejected, $billerA, true);
+        $note = app(IssueRipsAdjustmentNoteAction::class)->handle($rejected, $billerA, true, [
+            'cie11_code' => 'BA00',
+            'cie11_name' => 'Hipertensión esencial',
+        ]);
 
         expect($note->operation_type)->toBe(RipsOperationType::NotaAjuste)
             ->and($note->note_number)->toBe('RS-00001')
             ->and($note->base_transmission_id)->toBe($rejected->id)
             ->and($note->muv_status)->toBe(MuvStatus::Validated)
             ->and($note->cuv_code)->toBe('CUV-948-RS-FIXED');
+
+        // Verifica que los overrides RS llegaron al JSON sin alterar la HCE cerrada inmutable
+        $rsJson = json_decode(Crypt::decryptString((string) Storage::disk('local')->get((string) $note->json_storage_path)), true, 512, JSON_THROW_ON_ERROR);
+        expect($rsJson['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipalCIE11'])->toBe('BA00')
+            ->and($rsJson['usuarios'][0]['servicios']['consultas'][0]['nomDiagnosticoPrincipalCIE11'])->toBe('Hipertensión esencial')
+            ->and($encounterA->fresh()->diagnoses()->where('system', DiagnosisSystem::Cie11)->exists())->toBeFalse();
+
+        // Verifica que el envío MUV registra AuditAction::RipsSubmit
+        expect(AuditLog::query()->where('action', AuditAction::RipsSubmit)->exists())->toBeTrue();
 
         // Verifica que los montos de la factura DIAN no fueron alterados por la Nota de Ajuste RS
         $freshInvoice = HealthInvoice::query()->findOrFail($invoice->id);
@@ -274,4 +291,47 @@ test('RIPS Livewire dashboard queues pending transmissions via SubmitRipsToMuvJo
             return $job->actorId === $biller->id && $job->queue === 'rips';
         });
     });
+});
+
+test('clinica:check-rips-deadlines dispatches non-PHI semaphore alerts and dashboard escalates urgent invoices', function (): void {
+    Notification::fake();
+
+    $tenant = Tenant::factory()->create([
+        'subdomain' => 'ips-semaforo',
+        'name' => 'Clínica Semáforo IPS',
+        'reps_code' => '766220123401',
+    ]);
+
+    $admin = User::factory()->create(['email' => 'admin@semaforo.test']);
+    $biller = User::factory()->create(['email' => 'fact@semaforo.test']);
+    $tenant->users()->attach([$admin->id, $biller->id], ['is_active' => true]);
+    (new RolesAndPermissionsSeeder)->seedForTenant($tenant);
+
+    app(TenantContext::class)->runForTenant($tenant, function () use ($tenant, $admin, $biller): void {
+        $admin->assignRole(ClinicRole::AdminIps->value);
+        $biller->assignRole(ClinicRole::Facturador->value);
+
+        $contract = PayerContract::factory()->for($tenant)->create([
+            'cucon_code' => 'CUCON-URG-2026',
+        ]);
+
+        HealthInvoice::factory()->for($tenant)->create([
+            'payer_contract_id' => $contract->id,
+            'invoice_number' => 'CLIN-URG-01',
+            'dian_status' => DianInvoiceStatus::Accepted,
+            'due_radication_date' => now($tenant->timezone)->subDay()->toDateString(),
+        ]);
+    });
+
+    $exitCode = Artisan::call('clinica:check-rips-deadlines');
+
+    expect($exitCode)->toBe(0);
+    Notification::assertSentTo($biller, RipsDeadlineAlertNotification::class);
+    Notification::assertSentTo($admin, RipsDeadlineAlertNotification::class);
+
+    $this->actingAs($admin)
+        ->get('http://ips-semaforo.clinica.test/dashboard')
+        ->assertOk()
+        ->assertSee('Escalamiento urgente FEV-RIPS')
+        ->assertSee('CLIN-URG-01');
 });

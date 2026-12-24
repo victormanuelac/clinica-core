@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Contracts\Integrations;
 
+use App\Data\Integrations\Fluvia\FluviaInventoryConsumptionPayload;
 use App\Data\Integrations\Fluvia\FluviaInvoiceSyncPayload;
 use App\Data\Integrations\Fluvia\FluviaReceiptPayload;
 use App\Data\Integrations\Fluvia\FluviaThirdPartyPayload;
@@ -48,5 +49,13 @@ interface FluviaClientInterface
     public function syncVisitingSpecialistFee(
         ErpConnection $connection,
         FluviaVisitingFeePayload $payload,
+    ): array;
+
+    /**
+     * @return array{fluvia_movement_id: string}
+     */
+    public function recordInventoryConsumption(
+        ErpConnection $connection,
+        FluviaInventoryConsumptionPayload $payload,
     ): array;
 }

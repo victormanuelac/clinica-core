@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Artisan;
 
 test('ProvisionTenantAction creates tenant, links admin user, seeds roles, and logs audit', function (): void {
     $admin = User::factory()->create();
@@ -35,4 +36,22 @@ test('ProvisionTenantAction creates tenant, links admin user, seeds roles, and l
             ->and($audit->tenant_id)->toBe($tenant->id)
             ->and($audit->action)->toBe(AuditAction::Create);
     });
+});
+
+test('clinica:create-tenant provisions a clinic and initial AdminIps user from CLI', function (): void {
+    $exitCode = Artisan::call('clinica:create-tenant', [
+        'name' => 'Clínica Sur IPS',
+        'subdomain' => 'clinica-sur',
+        'adminEmail' => 'admin@clinicasur.co',
+        '--nit' => '901888777-2',
+        '--reps' => '760010887766',
+    ]);
+
+    expect($exitCode)->toBe(0);
+
+    $tenant = Tenant::query()->where('subdomain', 'clinica-sur')->firstOrFail();
+    $admin = User::query()->where('email', 'admin@clinicasur.co')->firstOrFail();
+
+    expect($tenant->reps_code)->toBe('760010887766')
+        ->and($admin->belongsToTenant($tenant))->toBeTrue();
 });

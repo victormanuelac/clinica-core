@@ -115,25 +115,32 @@ test('doctor can issue PDF clinical outputs with public non-PHI QR verification 
             ->and(fn () => $consent->delete())->toThrow(LogicException::class);
     });
 
-    // Descargar fórmula médica en PDF y verificar formato %PDF-1.4 + REPS + ReTHUS
+    // Descargar fórmula médica en PDF real (Dompdf con QR vectorizado, UTF-8 y soporte multipágina)
     $pdfResponse = $this->actingAs($doctor)
         ->get('http://ips-salidas.clinica.test/hce/'.$encounterUuid.'/documentos/prescription/pdf');
 
     $pdfResponse->assertOk()
         ->assertHeader('Content-Type', 'application/pdf');
 
-    expect($pdfResponse->getContent())->toStartWith('%PDF-1.4')
-        ->toContain('760010998801')
-        ->toContain('RETHUS-2026-9901')
-        ->toContain('Losartan 50 mg');
+    $pdfBytes = (string) $pdfResponse->getContent();
+    expect($pdfBytes)->toStartWith('%PDF-')
+        ->and(strlen($pdfBytes))->toBeGreaterThan(2048);
 
-    // Vista imprimible con SVG QR
+    // Vista imprimible con SVG QR y caracteres UTF-8 íntegros (tildes/ñ)
     $this->actingAs($doctor)
         ->get('http://ips-salidas.clinica.test/hce/'.$encounterUuid.'/documentos/prescription/imprimir')
         ->assertOk()
         ->assertSee('<svg', false)
         ->assertSee('760010998801')
-        ->assertSee('RETHUS-2026-9901');
+        ->assertSee('RETHUS-2026-9901')
+        ->assertSee('Losartán 50 mg');
+
+    $signConsentAudit = AuditLog::withoutGlobalScopes()
+        ->where('auditable_type', InformedConsent::class)
+        ->where('action', AuditAction::Sign)
+        ->first();
+
+    expect($signConsentAudit)->not->toBeNull();
 
     // Verificación pública del token QR SIN exponer PHI ni diagnósticos
     $token = ClinicalDocumentToken::withoutGlobalScopes()->firstOrFail();

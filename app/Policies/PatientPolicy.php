@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\ClinicPermission;
 use App\Models\Patient;
 use App\Models\User;
+use App\Support\Tenancy\TenantContext;
 
 class PatientPolicy
 {
@@ -17,7 +18,8 @@ class PatientPolicy
 
     public function view(User $user, Patient $patient): bool
     {
-        return $user->can(ClinicPermission::PatientsView->value);
+        return $this->belongsToActiveTenant($patient->tenant_id)
+            && $user->can(ClinicPermission::PatientsView->value);
     }
 
     public function create(User $user): bool
@@ -27,6 +29,12 @@ class PatientPolicy
 
     public function update(User $user, Patient $patient): bool
     {
-        return $user->can(ClinicPermission::PatientsManage->value);
+        return $this->belongsToActiveTenant($patient->tenant_id)
+            && $user->can(ClinicPermission::PatientsManage->value);
+    }
+
+    private function belongsToActiveTenant(int $tenantId): bool
+    {
+        return app(TenantContext::class)->id() === $tenantId;
     }
 }

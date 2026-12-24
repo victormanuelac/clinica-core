@@ -23,6 +23,8 @@ class SyncAppointmentToGoogleCalendarJob implements ShouldQueue
     public function __construct(
         public readonly int $tenantId,
         public readonly int $appointmentId,
+        public readonly ?int $previousProfessionalId = null,
+        public readonly ?string $previousGoogleEventId = null,
     ) {}
 
     /**
@@ -42,6 +44,17 @@ class SyncAppointmentToGoogleCalendarJob implements ShouldQueue
         }
 
         $tenantContext->runForTenant($tenant, function () use ($calendarClient, $tenant): void {
+            if ($this->previousProfessionalId !== null && $this->previousGoogleEventId !== null) {
+                $previousSync = CalendarSync::query()
+                    ->where('professional_id', $this->previousProfessionalId)
+                    ->first();
+
+                if ($previousSync instanceof CalendarSync && $previousSync->canSync()) {
+                    $calendarClient->deleteEvent($previousSync, $this->previousGoogleEventId);
+                    $previousSync->update(['last_synced_at' => now()]);
+                }
+            }
+
             $appointment = Appointment::query()
                 ->with(['professional.calendarSync'])
                 ->find($this->appointmentId);

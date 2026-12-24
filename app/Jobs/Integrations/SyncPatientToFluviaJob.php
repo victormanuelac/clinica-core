@@ -21,13 +21,15 @@ class SyncPatientToFluviaJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 4;
 
     public function __construct(
         public readonly int $tenantId,
         public readonly int $patientId,
         public readonly string $idempotencyKey,
-    ) {}
+    ) {
+        $this->onQueue('integrations');
+    }
 
     /**
      * @return array<int, int>

@@ -59,8 +59,11 @@ readonly class SettleVisitingScheduleFeesAction
                 throw new RuntimeException('No se encontró el profesional asociado a la jornada.');
             }
 
-            $activeAppointments = $locked->appointments
-                ->filter(static fn ($appt): bool => $appt->status !== AppointmentStatus::Cancelled);
+            $billableAppointments = $locked->appointments
+                ->filter(static fn ($appt): bool => ! in_array($appt->status, [
+                    AppointmentStatus::Cancelled,
+                    AppointmentStatus::NoShow,
+                ], true));
 
             $feeAmount = $overrideFeeAmount;
 
@@ -69,7 +72,7 @@ readonly class SettleVisitingScheduleFeesAction
                     $feeAmount = (float) $professional->fixed_visit_fee;
                 } else {
                     $percentage = $professional->fee_percentage !== null ? (float) $professional->fee_percentage : 60.0;
-                    $appointmentIds = $activeAppointments->pluck('id')->all();
+                    $appointmentIds = $billableAppointments->pluck('id')->all();
 
                     $billedTotal = 0.0;
                     if ($appointmentIds !== []) {
@@ -78,9 +81,13 @@ readonly class SettleVisitingScheduleFeesAction
                             ->sum('subtotal_amount');
                     }
 
+                    if ($billedTotal <= 0.0 && $billableAppointments->isEmpty()) {
+                        throw new RuntimeException('No existen citas atendidas ni facturadas para liquidar honorarios por porcentaje en esta jornada.');
+                    }
+
                     $baseRevenue = $billedTotal > 0.0
                         ? $billedTotal
-                        : max(1, $activeAppointments->count()) * 85000.0;
+                        : $billableAppointments->count() * 85000.0;
 
                     $feeAmount = round($baseRevenue * ($percentage / 100.0), 2);
                 }
@@ -99,7 +106,7 @@ readonly class SettleVisitingScheduleFeesAction
                 metadata: [
                     'schedule_id' => $locked->id,
                     'settlement_amount' => $locked->settlement_amount,
-                    'appointments_count' => $activeAppointments->count(),
+                    'appointments_count' => $billableAppointments->count(),
                 ],
                 tenantId: $tenant->id,
             );

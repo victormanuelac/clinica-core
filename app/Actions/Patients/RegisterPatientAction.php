@@ -9,6 +9,8 @@ use App\Enums\AffiliationRegime;
 use App\Enums\AuditAction;
 use App\Enums\BiologicalSex;
 use App\Enums\ColombianDocumentType;
+use App\Jobs\Integrations\SyncPatientToFluviaJob;
+use App\Models\ErpConnection;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -125,6 +127,16 @@ readonly class RegisterPatientAction
                 metadata: ['patient_uuid' => $patient->uuid],
                 tenantId: $tenantId,
             );
+
+            $erpConnection = ErpConnection::query()->first();
+
+            if ($erpConnection instanceof ErpConnection && $erpConnection->canDispatch()) {
+                SyncPatientToFluviaJob::dispatch(
+                    $tenantId,
+                    $patient->id,
+                    'tp-'.$patient->uuid.'-'.now()->timestamp,
+                )->afterCommit();
+            }
 
             return $patient;
         });

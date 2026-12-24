@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Actions\Integrations\RetryErpSyncLogAction;
+use App\Actions\Integrations\SaveErpConnectionAction;
 use App\Actions\Integrations\TestFluviaConnectionAction;
 use App\Actions\Rips\GenerateAndPrevalidateRipsAction;
 use App\Actions\Rips\IssueHealthInvoiceAction;
 use App\Actions\Rips\IssueRipsAdjustmentNoteAction;
 use App\Actions\Rips\QueueRipsForMuvAction;
 use App\Actions\Rips\RequeueRipsTransmissionAction;
+use App\Enums\ClinicPermission;
 use App\Enums\DianInvoiceStatus;
 use App\Enums\MuvStatus;
 use App\Enums\RipsOperationType;
@@ -37,6 +39,30 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     public string $note_number = '';
 
     public ?int $selectedTransmissionId = null;
+
+    public string $rsCie11Code = '';
+
+    public string $rsCie11Name = '';
+
+    public string $rsCupsCode = '';
+
+    public string $rsCucon = '';
+
+    public string $rsSiras = '';
+
+    public string $rsAuthorization = '';
+
+    public bool $showErpForm = false;
+
+    public string $erp_base_url = '';
+
+    public string $erp_tenant_host = '';
+
+    public string $erp_api_token = '';
+
+    public string $erp_webhook_secret = '';
+
+    public bool $erp_is_active = true;
 
     public function mount(): void
     {
@@ -147,6 +173,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $this->authorize('view', $transmission);
 
         $this->selectedTransmissionId = $transmission->id;
+        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsCucon', 'rsSiras', 'rsAuthorization']);
         $this->dispatch('open-stark-modal', 'muv-error-modal');
     }
 
@@ -165,9 +192,28 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
             abort(403);
         }
 
-        $note = $action->handle($base, $user, true);
+        $validated = $this->validate([
+            'rsCie11Code' => ['nullable', 'string', 'max:24'],
+            'rsCie11Name' => ['nullable', 'string', 'max:255'],
+            'rsCupsCode' => ['nullable', 'string', 'max:16'],
+            'rsCucon' => ['nullable', 'string', 'max:64'],
+            'rsSiras' => ['nullable', 'string', 'max:40'],
+            'rsAuthorization' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $overrides = [
+            'cie11_code' => $validated['rsCie11Code'] !== '' ? strtoupper(trim((string) $validated['rsCie11Code'])) : null,
+            'cie11_name' => $validated['rsCie11Name'] !== '' ? trim((string) $validated['rsCie11Name']) : null,
+            'cups_code' => $validated['rsCupsCode'] !== '' ? trim((string) $validated['rsCupsCode']) : null,
+            'cucon' => $validated['rsCucon'] !== '' ? strtoupper(trim((string) $validated['rsCucon'])) : null,
+            'siras_registration_number' => $validated['rsSiras'] !== '' ? trim((string) $validated['rsSiras']) : null,
+            'authorization_number' => $validated['rsAuthorization'] !== '' ? trim((string) $validated['rsAuthorization']) : null,
+        ];
+
+        $note = $action->handle($base, $user, true, $overrides);
 
         $this->selectedTransmissionId = null;
+        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsCucon', 'rsSiras', 'rsAuthorization']);
         $this->dispatch('close-stark-modal', 'muv-error-modal');
 
         Flux::toast(
@@ -223,6 +269,56 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         Flux::toast(variant: 'info', text: 'Evento reencolado hacia Fluvia ERP preservando Idempotency-Key.');
     }
 
+    public function openErpConnectionForm(): void
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User || ! $user->can(ClinicPermission::TenantSettingsManage->value)) {
+            abort(403);
+        }
+
+        $connection = $this->erpConnection();
+        $this->erp_base_url = $connection instanceof ErpConnection ? $connection->base_url : '';
+        $this->erp_tenant_host = $connection instanceof ErpConnection ? $connection->tenant_host : '';
+        $this->erp_api_token = '';
+        $this->erp_webhook_secret = '';
+        $this->erp_is_active = $connection instanceof ErpConnection ? $connection->is_active : true;
+        $this->showErpForm = ! $this->showErpForm;
+    }
+
+    public function saveErpConnection(SaveErpConnectionAction $action): void
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User || ! $user->can(ClinicPermission::TenantSettingsManage->value)) {
+            abort(403);
+        }
+
+        $existing = $this->erpConnection();
+
+        $validated = $this->validate([
+            'erp_base_url' => ['required', 'url', 'max:255'],
+            'erp_tenant_host' => ['required', 'string', 'max:255'],
+            'erp_api_token' => [$existing === null ? 'required' : 'nullable', 'string', 'max:512'],
+            'erp_webhook_secret' => ['nullable', 'string', 'max:512'],
+            'erp_is_active' => ['boolean'],
+        ]);
+
+        $action->handle([
+            'base_url' => $validated['erp_base_url'],
+            'tenant_host' => $validated['erp_tenant_host'],
+            'api_token' => $validated['erp_api_token'] ?? null,
+            'webhook_secret' => $validated['erp_webhook_secret'] ?? null,
+            'is_active' => (bool) ($validated['erp_is_active'] ?? true),
+        ], $user);
+
+        $this->showErpForm = false;
+        $this->reset(['erp_api_token', 'erp_webhook_secret']);
+        unset($this->erpConnection);
+
+        Flux::toast(variant: 'success', text: 'Configuración de conexión con Fluvia ERP guardada.');
+    }
+
     #[Computed]
     public function erpConnection(): ?ErpConnection
     {
@@ -235,14 +331,13 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     #[Computed]
     public function kpis(): array
     {
-        $transmissions = $this->transmissions();
+        $pendingTransmissions = RipsTransmission::query()
+            ->with(['healthInvoice'])
+            ->where('muv_status', '!=', MuvStatus::Validated)
+            ->get();
         $atRisk = 0;
 
-        foreach ($transmissions as $transmission) {
-            if ($transmission->muv_status === MuvStatus::Validated) {
-                continue;
-            }
-
+        foreach ($pendingTransmissions as $transmission) {
             $semaphore = $this->semaphoreFor($transmission);
 
             if ($semaphore !== null && in_array($semaphore['tier'], ['orange', 'red'], true)) {

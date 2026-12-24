@@ -45,9 +45,16 @@ test('receptionist can book regular and visiting specialist appointments enforci
             'user_id' => $specialistUser->id,
         ]);
 
+        $day = now($tenant->timezone)->addDay()->toDateString();
+
         $schedule = SpecialistVisitSchedule::factory()->for($tenant)->create([
             'professional_id' => $specialist->id,
             'status' => VisitScheduleStatus::Published,
+            'start_date' => $day,
+            'end_date' => $day,
+            'start_time' => '08:00:00',
+            'end_time' => '13:00:00',
+            'recurrence_rule' => ['frequency' => 'once'],
             'max_slots' => 2,
             'consulting_room' => 'Consultorio 104',
         ]);
@@ -57,8 +64,6 @@ test('receptionist can book regular and visiting specialist appointments enforci
         $patientThree = Patient::factory()->for($tenant)->create();
 
         $this->actingAs($reception);
-
-        $day = now($tenant->timezone)->addDay()->toDateString();
 
         Livewire::test('pages::agenda.index')
             ->set('selectedDate', $day)

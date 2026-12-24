@@ -49,7 +49,7 @@ class ClinicalDiagnosis extends Model
     protected static function booted(): void
     {
         $guard = static function (self $diagnosis): void {
-            $encounter = ClinicalEncounter::query()->find($diagnosis->encounter_id);
+            $encounter = ClinicalEncounter::withoutGlobalScopes()->find($diagnosis->encounter_id);
 
             if ($encounter instanceof ClinicalEncounter && $encounter->isClosed()) {
                 throw new LogicException('Los diagnósticos de una atención cerrada y firmada son inmutables (Res. 1995/1999).');

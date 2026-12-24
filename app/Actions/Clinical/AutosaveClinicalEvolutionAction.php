@@ -88,6 +88,16 @@ readonly class AutosaveClinicalEvolutionAction
                 ]);
             }
 
+            if (
+                ! $lockedEncounter->encounter_type->allowsPrescriptions()
+                && array_key_exists('prescriptions', $data)
+                && $data['prescriptions'] !== []
+            ) {
+                throw ValidationException::withMessages([
+                    'prescriptions' => 'La teleorientación en salud no permite prescripción de medicamentos (Res. 1644 de 2026).',
+                ]);
+            }
+
             $lockedEncounter->update([
                 'payer_contract_id' => $data['payer_contract_id'] ?? $lockedEncounter->payer_contract_id,
                 'attention_purpose_code' => $data['attention_purpose_code'] ?? $lockedEncounter->attention_purpose_code,

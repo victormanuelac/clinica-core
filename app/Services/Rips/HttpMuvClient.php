@@ -6,8 +6,10 @@ namespace App\Services\Rips;
 
 use App\Contracts\Rips\MuvClientInterface;
 use App\Data\Rips\MuvSubmissionResult;
+use App\Enums\RipsOperationType;
 use App\Models\RipsTransmission;
 use App\Models\Tenant;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -20,6 +22,7 @@ readonly class HttpMuvClient implements MuvClientInterface
         ?string $fevXml = null,
     ): MuvSubmissionResult {
         $baseUrl = rtrim((string) config('services.muv.base_url', ''), '/');
+        $mode = strtolower(trim((string) config('services.muv.mode', 'gateway')));
         $token = (string) config('services.muv.token', '');
         $timeout = max(5, (int) config('services.muv.timeout_seconds', 20));
 
@@ -27,22 +30,26 @@ readonly class HttpMuvClient implements MuvClientInterface
             throw new RuntimeException('La URL de la API Docker/pasarela MUV no está configurada.');
         }
 
-        $request = Http::baseUrl($baseUrl)
-            ->acceptJson()
-            ->timeout($timeout);
+        if ($mode === 'docker') {
+            $response = $this->submitToSisproDocker($baseUrl, $token, $timeout, $tenant, $transmission, $ripsJson, $fevXml);
+        } else {
+            $request = Http::baseUrl($baseUrl)
+                ->acceptJson()
+                ->timeout($timeout);
 
-        if ($token !== '') {
-            $request = $request->withToken($token);
+            if ($token !== '') {
+                $request = $request->withToken($token);
+            }
+
+            $response = $request->post('/api/v1/rips/validar', [
+                'nit_obligado' => $tenant->nit,
+                'reps_code' => $tenant->reps_code,
+                'operation_type' => $transmission->operation_type->value,
+                'note_number' => $transmission->note_number,
+                'rips_json' => json_decode($ripsJson, true),
+                'fev_xml' => $fevXml,
+            ]);
         }
-
-        $response = $request->post('/api/v1/rips/validar', [
-            'nit_obligado' => $tenant->nit,
-            'reps_code' => $tenant->reps_code,
-            'operation_type' => $transmission->operation_type->value,
-            'note_number' => $transmission->note_number,
-            'rips_json' => json_decode($ripsJson, true),
-            'fev_xml' => $fevXml,
-        ]);
 
         if ($response->serverError()) {
             throw new RuntimeException(sprintf(
@@ -85,5 +92,69 @@ readonly class HttpMuvClient implements MuvClientInterface
             errors: $errors,
             ackPayloadJson: $response->body(),
         );
+    }
+
+    private function submitToSisproDocker(
+        string $baseUrl,
+        string $token,
+        int $timeout,
+        Tenant $tenant,
+        RipsTransmission $transmission,
+        string $ripsJson,
+        ?string $fevXml,
+    ): Response {
+        $bearer = $token;
+
+        if ($bearer === '') {
+            $sisproUser = (string) config('services.muv.sispro_user', '');
+            $sisproPassword = (string) config('services.muv.sispro_password', '');
+
+            if ($sisproUser === '' || $sisproPassword === '') {
+                throw new RuntimeException('Faltan credenciales SISPRO (MUV_RIPS_SISPRO_USER / MUV_RIPS_SISPRO_PASSWORD) para autenticar el MUV Docker.');
+            }
+
+            $nitWithoutDv = preg_replace('/-\d+$/', '', trim($tenant->nit)) ?? trim($tenant->nit);
+            $authResponse = Http::baseUrl($baseUrl)
+                ->acceptJson()
+                ->timeout($timeout)
+                ->post('/api/Auth/LoginSISPRO', [
+                    'persona' => [
+                        'identificacion' => [
+                            'tipo' => 'CC',
+                            'numero' => $sisproUser,
+                        ],
+                    ],
+                    'clave' => $sisproPassword,
+                    'nit' => $nitWithoutDv,
+                ]);
+
+            if (! $authResponse->successful()) {
+                throw new RuntimeException(sprintf(
+                    'Error autenticando contra MUV Docker SISPRO (HTTP %d).',
+                    $authResponse->status(),
+                ));
+            }
+
+            $resolvedToken = $authResponse->json('token') ?? $authResponse->json('Token');
+
+            if (! is_string($resolvedToken) || $resolvedToken === '') {
+                throw new RuntimeException('MUV Docker SISPRO no retornó un token JWT válido.');
+            }
+
+            $bearer = $resolvedToken;
+        }
+
+        $endpoint = $transmission->operation_type === RipsOperationType::RipsSinFactura
+            ? '/api/PaquetesFevRips/CargarRipsSinFactura'
+            : '/api/PaquetesFevRips/CargarFevRips';
+
+        return Http::baseUrl($baseUrl)
+            ->acceptJson()
+            ->withToken($bearer)
+            ->timeout($timeout)
+            ->post($endpoint, [
+                'rips' => json_decode($ripsJson, true),
+                'xmlFevFile' => $fevXml !== null && $fevXml !== '' ? base64_encode($fevXml) : null,
+            ]);
     }
 }

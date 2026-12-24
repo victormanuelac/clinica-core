@@ -22,12 +22,24 @@ readonly class IssueRipsAdjustmentNoteAction
     ) {}
 
     /**
-     * Emite una Nota de Ajuste RIPS (tipoNota = "RS") sin modificar montos de la factura DIAN original.
+     * Emite una Nota de Ajuste RIPS (tipoNota = "RS") sin modificar montos de la factura DIAN original
+     * ni alterar la HCE cerrada (acepta overrides exclusivos para corrección RIPS).
+     *
+     * @param  array{
+     *     cups_code?: string|null,
+     *     cie10_code?: string|null,
+     *     cie11_code?: string|null,
+     *     cie11_name?: string|null,
+     *     cucon?: string|null,
+     *     authorization_number?: string|null,
+     *     siras_registration_number?: string|null,
+     * }  $overrides
      */
     public function handle(
         RipsTransmission $baseTransmission,
         User $actor,
         bool $queueImmediately = true,
+        array $overrides = [],
     ): RipsTransmission {
         $tenant = $this->tenantContext->get();
 
@@ -41,7 +53,7 @@ readonly class IssueRipsAdjustmentNoteAction
             throw new RuntimeException('La transmisión base no tiene una atención clínica asociada.');
         }
 
-        $noteTransmission = DB::transaction(function () use ($baseTransmission, $encounter, $actor): RipsTransmission {
+        $noteTransmission = DB::transaction(function () use ($baseTransmission, $encounter, $actor, $overrides): RipsTransmission {
             $lockedBase = RipsTransmission::query()
                 ->with(['healthInvoice'])
                 ->lockForUpdate()
@@ -68,6 +80,7 @@ readonly class IssueRipsAdjustmentNoteAction
                 actor: $actor,
                 invoice: $lockedBase->healthInvoice,
                 noteNumber: $noteNumber,
+                overrides: $overrides,
             );
 
             $newTransmission->update([

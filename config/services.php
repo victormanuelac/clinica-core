@@ -57,8 +57,11 @@ return [
 
     'muv' => [
         'driver' => env('MUV_RIPS_DRIVER', 'null'),
+        'mode' => env('MUV_RIPS_MODE', 'gateway'),
         'base_url' => env('MUV_RIPS_BASE_URL', ''),
         'token' => env('MUV_RIPS_TOKEN', ''),
+        'sispro_user' => env('MUV_RIPS_SISPRO_USER', ''),
+        'sispro_password' => env('MUV_RIPS_SISPRO_PASSWORD', ''),
         'timeout_seconds' => (int) env('MUV_RIPS_TIMEOUT_SECONDS', 20),
     ],
 

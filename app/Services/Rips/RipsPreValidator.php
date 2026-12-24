@@ -6,6 +6,8 @@ namespace App\Services\Rips;
 
 use App\Enums\RipsOperationType;
 use App\Models\ClinicalEncounter;
+use App\Models\CupsProcedure;
+use App\Models\DiagnosisCode;
 use App\Models\HealthInvoice;
 use App\Models\Tenant;
 
@@ -34,11 +36,13 @@ readonly class RipsPreValidator
         $catalog = (array) config('rips_rules.rules', []);
         $errors = [];
 
-        $addRule = static function (string $code) use (&$errors, $catalog): void {
-            if (! isset($catalog[$code])) {
+        $addedCodes = [];
+        $addRule = static function (string $code) use (&$errors, &$addedCodes, $catalog): void {
+            if (! isset($catalog[$code]) || isset($addedCodes[$code])) {
                 return;
             }
 
+            $addedCodes[$code] = true;
             $definition = $catalog[$code];
             $errors[] = [
                 'rule_code' => $code,
@@ -64,39 +68,64 @@ readonly class RipsPreValidator
         $services = is_array($firstUser['servicios'] ?? null) ? $firstUser['servicios'] : [];
         /** @var array<int, array<string, mixed>> $consultas */
         $consultas = is_array($services['consultas'] ?? null) ? $services['consultas'] : [];
-        $firstConsulta = $consultas[0] ?? null;
+        $hasCupsCatalog = CupsProcedure::query()->exists();
+        $hasDiagnosisCatalog = DiagnosisCode::query()->exists();
 
-        if (! is_array($firstConsulta) || trim((string) ($firstConsulta['codConsulta'] ?? '')) === '') {
+        if ($consultas === []) {
             $addRule('RVC018');
-        }
-
-        if ($encounter->diagnoses->isEmpty() || (is_array($firstConsulta) && trim((string) ($firstConsulta['codDiagnosticoPrincipal'] ?? '')) === '' && trim((string) ($firstConsulta['codDiagnosticoPrincipalCIE11'] ?? '')) === '')) {
             $addRule('RVC010');
+
+            if ($encounter->external_cause_code === '22' && trim((string) ($encounter->siras_registration_number ?? '')) === '') {
+                $addRule('RVC022');
+            }
         }
 
-        if (
-            in_array($operationType, [RipsOperationType::FevRips, RipsOperationType::NotaAjuste], true)
-            && $encounter->payerContract !== null
-            && trim((string) $encounter->payerContract->cucon_code) === ''
-        ) {
-            $addRule('RVC014');
-        }
+        foreach ($consultas as $consulta) {
+            $codConsulta = trim((string) ($consulta['codConsulta'] ?? ''));
 
-        if (
-            in_array($operationType, [RipsOperationType::FevRips, RipsOperationType::NotaAjuste], true)
-            && $encounter->payer_contract_id === null
-            && $invoice !== null
-        ) {
-            $addRule('RVC014');
-        }
+            if ($codConsulta === '') {
+                $addRule('RVC018');
+            } elseif ($hasCupsCatalog && ! CupsProcedure::query()->active()->where('code', $codConsulta)->exists()) {
+                $addRule('RVC018');
+            }
 
-        if ($encounter->external_cause_code === '22' && trim((string) ($encounter->siras_registration_number ?? '')) === '') {
-            $addRule('RVC022');
-        }
+            $codDxPrincipal = trim((string) ($consulta['codDiagnosticoPrincipal'] ?? ''));
+            $codDxCie11 = trim((string) ($consulta['codDiagnosticoPrincipalCIE11'] ?? ''));
 
-        if (is_array($firstConsulta)) {
-            $serviceAmount = (int) ($firstConsulta['vrServicio'] ?? 0);
-            $copayAmount = (int) ($firstConsulta['valorPagoModerador'] ?? 0);
+            if ($codDxPrincipal === '' && $codDxCie11 === '') {
+                $addRule('RVC010');
+            } else {
+                if ($codDxPrincipal !== '' && $hasDiagnosisCatalog && ! DiagnosisCode::query()->active()->where('code', $codDxPrincipal)->exists()) {
+                    $addRule('RVC010');
+                }
+
+                if ($codDxCie11 !== '' && $hasDiagnosisCatalog && ! DiagnosisCode::query()->active()->where('code', $codDxCie11)->exists()) {
+                    $addRule('RVC010');
+                }
+            }
+
+            $cuconInPayload = trim((string) ($consulta['cucon'] ?? ''));
+
+            if (in_array($operationType, [RipsOperationType::FevRips, RipsOperationType::NotaAjuste], true)) {
+                $contract = $encounter->payerContract;
+
+                if ($contract !== null && $cuconInPayload === '') {
+                    $addRule('RVC014');
+                } elseif ($contract !== null && ! $contract->isValidOn($encounter->opened_at)) {
+                    $addRule('RVC014');
+                } elseif ($contract === null && $invoice !== null && $cuconInPayload === '') {
+                    $addRule('RVC014');
+                }
+            }
+
+            $sirasInPayload = trim((string) ($consulta['numRegistroSIRAS'] ?? ''));
+
+            if ($encounter->external_cause_code === '22' && $sirasInPayload === '') {
+                $addRule('RVC022');
+            }
+
+            $serviceAmount = (int) ($consulta['vrServicio'] ?? 0);
+            $copayAmount = (int) ($consulta['valorPagoModerador'] ?? 0);
 
             if ($copayAmount > $serviceAmount && $operationType === RipsOperationType::FevRips) {
                 $addRule('RVC040');
@@ -112,6 +141,14 @@ readonly class RipsPreValidator
 
         if ($operationType === RipsOperationType::NotaAjuste && ($tipoNota !== 'RS' || trim((string) ($numFactura ?? '')) === '')) {
             $addRule('RVC050');
+        }
+
+        if (
+            in_array($operationType, [RipsOperationType::FevRips, RipsOperationType::NotaAjuste], true)
+            && $invoice !== null
+            && $numFactura !== $invoice->invoice_number
+        ) {
+            $addRule('FEV002');
         }
 
         return $errors;

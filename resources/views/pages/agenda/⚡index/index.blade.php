@@ -268,8 +268,8 @@
     </x-stark-card>
 
     {{-- Área principal de vistas --}}
-    <div
-        x-data="agendaScheduler(@js([
+    @php
+        $schedulerConfig = [
             'gridStartHour' => $settings->grid_start_hour,
             'gridEndHour' => $settings->grid_end_hour,
             'slotInterval' => $settings->slot_interval_minutes,
@@ -278,7 +278,17 @@
             'busyIndex' => $board['busyIndex'],
             'businessHours' => $settings->business_hours,
             'autoMobileSwitch' => ! $hasExplicitUrlView && $view === 'calendar' && $period === 'week',
-        ]))"
+        ];
+        $schedulerKey = 'agenda-board-'.md5((string) json_encode([
+            $view,
+            $period,
+            $selectedDate,
+            $schedulerConfig,
+        ]));
+    @endphp
+    <div
+        wire:key="{{ $schedulerKey }}"
+        x-data="agendaScheduler(@js($schedulerConfig))"
     >
         @if ($view === 'calendar')
             @if ($period === 'day')
@@ -339,8 +349,13 @@
                 <x-slot:header>
                     <div class="flex items-center justify-between">
                         <span class="font-display text-sm font-bold">Google Calendar (OAuth2)</span>
-                        <x-status-badge :variant="$calendarSync && $calendarSync->canSync() ? 'success' : 'neutral'">
-                            {{ $calendarSync && $calendarSync->canSync() ? 'Conectado' : 'Sin vincular' }}
+                        @php
+                            $isLinked = $calendarSync && $calendarSync->google_account_email && $calendarSync->refresh_token_encrypted;
+                            $syncBadgeVariant = $calendarSync && $calendarSync->canSync() ? 'success' : ($isLinked ? 'warning' : 'neutral');
+                            $syncBadgeLabel = $calendarSync && $calendarSync->canSync() ? 'Conectado' : ($isLinked ? 'Pausado' : 'Sin vincular');
+                        @endphp
+                        <x-status-badge :variant="$syncBadgeVariant">
+                            {{ $syncBadgeLabel }}
                         </x-status-badge>
                     </div>
                 </x-slot:header>

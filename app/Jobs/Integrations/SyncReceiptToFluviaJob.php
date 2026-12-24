@@ -23,14 +23,16 @@ class SyncReceiptToFluviaJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 4;
 
     public function __construct(
         public readonly int $tenantId,
         public readonly int $appointmentId,
         public readonly string $paymentMethod,
         public readonly string $idempotencyKey,
-    ) {}
+    ) {
+        $this->onQueue('integrations');
+    }
 
     /**
      * @return array<int, int>

@@ -46,7 +46,7 @@ readonly class SaveProfessionalAction
     {
         $tenant = $this->tenantContext->get();
 
-        if ($tenant === null) {
+        if ($tenant === null || ($existing instanceof Professional && $existing->tenant_id !== $tenant->id)) {
             throw new RuntimeException('No hay clínica activa para gestionar médicos.');
         }
 
@@ -77,15 +77,18 @@ readonly class SaveProfessionalAction
                 }
 
                 $newName = trim((string) ($data['name'] ?? ''));
+                $belongsElsewhere = $user->tenants()
+                    ->where('tenants.id', '!=', $tenant->id)
+                    ->exists();
 
-                if ($newName !== '' && $newName !== $user->name) {
+                if (! $belongsElsewhere && $newName !== '' && $newName !== $user->name) {
                     $user->update(['name' => $newName]);
                 }
             } else {
                 $user = $this->resolveUserForCreation($data, $tenant->id);
             }
 
-            $this->syncClinicalRole($user, $contractType, $tenant->id);
+            $roleChanged = $this->syncClinicalRole($user, $contractType, $tenant->id);
 
             $rawFeePct = $data['fee_percentage'] ?? null;
             $feePct = $rawFeePct !== null && $rawFeePct !== ''
@@ -156,6 +159,22 @@ readonly class SaveProfessionalAction
                 tenantId: $tenant->id,
             );
 
+            if ($roleChanged) {
+                $this->auditLog->handle(
+                    action: AuditAction::PermissionChange,
+                    auditable: $user,
+                    actor: $actor,
+                    metadata: [
+                        'target_user_id' => $user->id,
+                        'professional_id' => $professional->id,
+                        'clinical_role' => $contractType->isVisiting()
+                            ? ClinicRole::EspecialistaVisitante->value
+                            : ClinicRole::Medico->value,
+                    ],
+                    tenantId: $tenant->id,
+                );
+            }
+
             return $professional->fresh(['user', 'consultingRooms']) ?? $professional;
         });
     }
@@ -190,6 +209,36 @@ readonly class SaveProfessionalAction
             return $user;
         }
 
+        if ($mode === 'existing_email') {
+            $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
+
+            if ($email === '') {
+                throw ValidationException::withMessages([
+                    'email' => 'Ingrese el correo del profesional existente para vincularlo a esta clínica.',
+                ]);
+            }
+
+            $user = User::query()->where('email', $email)->first();
+
+            if (! $user instanceof User) {
+                throw ValidationException::withMessages([
+                    'email' => 'No existe una cuenta registrada con ese correo en la plataforma.',
+                ]);
+            }
+
+            $alreadyProfessional = Professional::query()->where('user_id', $user->id)->exists();
+
+            if ($alreadyProfessional) {
+                throw ValidationException::withMessages([
+                    'email' => 'Este usuario ya tiene un perfil de profesional registrado en esta clínica.',
+                ]);
+            }
+
+            $user->tenants()->syncWithoutDetaching([$tenantId => ['is_active' => true]]);
+
+            return $user;
+        }
+
         $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
         $name = trim((string) ($data['name'] ?? ''));
         $password = (string) ($data['password'] ?? '');
@@ -220,7 +269,7 @@ readonly class SaveProfessionalAction
         return $user;
     }
 
-    private function syncClinicalRole(User $user, ProfessionalContractType $contractType, int $tenantId): void
+    private function syncClinicalRole(User $user, ProfessionalContractType $contractType, int $tenantId): bool
     {
         app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
 
@@ -232,12 +281,18 @@ readonly class SaveProfessionalAction
             ? ClinicRole::Medico->value
             : ClinicRole::EspecialistaVisitante->value;
 
+        $changed = false;
+
         if ($user->hasRole($otherRole)) {
             $user->removeRole($otherRole);
+            $changed = true;
         }
 
         if (! $user->hasRole($targetRole)) {
             $user->assignRole($targetRole);
+            $changed = true;
         }
+
+        return $changed;
     }
 }

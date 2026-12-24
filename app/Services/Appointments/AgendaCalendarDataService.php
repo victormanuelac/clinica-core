@@ -348,13 +348,68 @@ class AgendaCalendarDataService
 
         $rule = $schedule->recurrence_rule;
 
-        if (is_array($rule) && is_array($rule['weekdays'] ?? null) && $rule['weekdays'] !== []) {
-            $weekdays = array_map(static fn (mixed $d): int => (int) $d, $rule['weekdays']);
+        if (! is_array($rule)) {
+            return true;
+        }
 
-            return in_array($localDate->isoWeekday(), $weekdays, true);
+        if (is_array($rule['weekdays'] ?? null) && $rule['weekdays'] !== []) {
+            $weekdays = array_values(array_filter(
+                array_map(fn (mixed $day): ?int => $this->normalizeIsoWeekday($day), $rule['weekdays']),
+                static fn (?int $day): bool => $day !== null,
+            ));
+
+            if ($weekdays !== [] && ! in_array($localDate->isoWeekday(), $weekdays, true)) {
+                return false;
+            }
+        }
+
+        if (is_array($rule['ordinals'] ?? null) && $rule['ordinals'] !== []) {
+            $ordinals = array_values(array_filter(
+                array_map(static fn (mixed $ordinal): ?int => is_numeric($ordinal) ? (int) $ordinal : null, $rule['ordinals']),
+                static fn (?int $ordinal): bool => $ordinal !== null && $ordinal !== 0,
+            ));
+
+            if ($ordinals !== []) {
+                $positiveOrdinal = intdiv($localDate->day - 1, 7) + 1;
+                $negativeOrdinal = -(intdiv($localDate->daysInMonth - $localDate->day, 7) + 1);
+
+                if (! in_array($positiveOrdinal, $ordinals, true) && ! in_array($negativeOrdinal, $ordinals, true)) {
+                    return false;
+                }
+            }
         }
 
         return true;
+    }
+
+    private function normalizeIsoWeekday(mixed $day): ?int
+    {
+        if (is_int($day)) {
+            return $day >= 1 && $day <= 7 ? $day : null;
+        }
+
+        if (! is_string($day)) {
+            return null;
+        }
+
+        $normalized = strtoupper(trim($day));
+
+        if ($normalized !== '' && ctype_digit($normalized)) {
+            $numeric = (int) $normalized;
+
+            return $numeric >= 1 && $numeric <= 7 ? $numeric : null;
+        }
+
+        return match ($normalized) {
+            'MO', 'MON', 'MONDAY', 'LUN' => 1,
+            'TU', 'TUE', 'TUESDAY', 'MAR' => 2,
+            'WE', 'WED', 'WEDNESDAY', 'MIE' => 3,
+            'TH', 'THU', 'THURSDAY', 'JUE' => 4,
+            'FR', 'FRI', 'FRIDAY', 'VIE' => 5,
+            'SA', 'SAT', 'SATURDAY', 'SAB' => 6,
+            'SU', 'SUN', 'SUNDAY', 'DOM' => 7,
+            default => null,
+        };
     }
 
     /**
@@ -576,7 +631,7 @@ class AgendaCalendarDataService
                     'badge_variant' => $appointment->status->badgeVariant(),
                     'badge_label' => $appointment->status->label(),
                     'is_visiting' => $isVisiting,
-                    'route_url' => route('agenda.index', ['view' => 'calendar', 'period' => 'day', 'date' => $localStart->toDateString()]),
+                    'route_url' => route('agenda.index', ['vista' => 'calendar', 'periodo' => 'day', 'fecha' => $localStart->toDateString()]),
                 ];
             }
         }

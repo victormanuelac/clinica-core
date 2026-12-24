@@ -2,18 +2,28 @@
 
 declare(strict_types=1);
 
+use App\Actions\Clinic\SaveTenantUserAction;
 use App\Enums\AuditAction;
 use App\Enums\ClinicRole;
+use App\Enums\VisitScheduleStatus;
 use App\Models\AuditLog;
 use App\Models\Patient;
+use App\Models\Professional;
+use App\Models\SpecialistVisitSchedule;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Logging\RedactPhiLogProcessor;
 use App\Support\Tenancy\TenantContext;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use DateTimeImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Monolog\Level;
+use Monolog\LogRecord;
 
 beforeEach(function (): void {
     config([
@@ -204,4 +214,105 @@ test('auditor can inspect immutable audit log scoped to tenant and Horizon gate 
     $this->actingAs($auditorB)
         ->get('http://ips-aud-a.clinica.test/auditoria')
         ->assertForbidden();
+});
+
+test('PHI log processor redacts clinical keys, emails and bearer tokens and audit logs capture login and permission changes', function (): void {
+    $processor = new RedactPhiLogProcessor;
+    $record = new LogRecord(
+        datetime: new DateTimeImmutable,
+        channel: 'json_secure',
+        level: Level::Warning,
+        message: 'Fallo procesando correo medico@clinica.co con Bearer eyJhbGciOiJIUzI1NiJ9',
+        context: [
+            'document_number' => '1098765432',
+            'allergies_encrypted' => 'Penicilina',
+            'nested' => ['subjective' => 'Dolor torácico', 'safe_id' => 42],
+        ],
+    );
+
+    $sanitized = $processor($record);
+
+    expect($sanitized->message)->not->toContain('medico@clinica.co')
+        ->not->toContain('eyJhbGciOiJIUzI1NiJ9')
+        ->toContain('[REDACTED_EMAIL]')
+        ->toContain('Bearer [REDACTED]')
+        ->and($sanitized->context['document_number'])->toBe('[REDACTED]')
+        ->and($sanitized->context['allergies_encrypted'])->toBe('[REDACTED]')
+        ->and($sanitized->context['nested']['subjective'])->toBe('[REDACTED]')
+        ->and($sanitized->context['nested']['safe_id'])->toBe(42);
+
+    $tenant = Tenant::factory()->create(['subdomain' => 'ips-audit-events']);
+    $admin = User::factory()->create();
+    $targetUser = User::factory()->create();
+    $tenant->users()->attach([$admin->id, $targetUser->id], ['is_active' => true]);
+    (new RolesAndPermissionsSeeder)->seedForTenant($tenant);
+
+    app(TenantContext::class)->runForTenant($tenant, function () use ($admin, $targetUser): void {
+        $admin->assignRole(ClinicRole::AdminIps->value);
+        $targetUser->assignRole(ClinicRole::Recepcion->value);
+
+        Event::dispatch(new Login('web', $admin, false));
+
+        app(SaveTenantUserAction::class)->handle([
+            'name' => $targetUser->name,
+            'email' => $targetUser->email,
+            'roles' => [ClinicRole::Facturador->value],
+            'is_active' => true,
+        ], $admin, $targetUser);
+
+        expect(AuditLog::query()->where('action', AuditAction::Login)->exists())->toBeTrue()
+            ->and(AuditLog::query()->where('action', AuditAction::PermissionChange)->exists())->toBeTrue();
+    });
+});
+
+test('policies enforce active tenant membership and visiting specialists cannot self-settle fees or schedule others', function (): void {
+    $tenantA = Tenant::factory()->create(['subdomain' => 'ips-pol-a']);
+    $tenantB = Tenant::factory()->create(['subdomain' => 'ips-pol-b']);
+
+    $adminA = User::factory()->create();
+    $specOneUser = User::factory()->create();
+    $specTwoUser = User::factory()->create();
+    $tenantA->users()->attach([$adminA->id, $specOneUser->id, $specTwoUser->id], ['is_active' => true]);
+
+    $seeder = new RolesAndPermissionsSeeder;
+    $seeder->seedForTenant($tenantA);
+    $seeder->seedForTenant($tenantB);
+
+    $patientB = app(TenantContext::class)->runForTenant($tenantB, fn (): Patient => Patient::factory()->for($tenantB)->create());
+
+    app(TenantContext::class)->runForTenant($tenantA, function () use ($tenantA, $adminA, $specOneUser, $specTwoUser, $patientB): void {
+        $adminA->assignRole(ClinicRole::AdminIps->value);
+        $specOneUser->assignRole(ClinicRole::EspecialistaVisitante->value);
+        $specTwoUser->assignRole(ClinicRole::EspecialistaVisitante->value);
+
+        // Policy rechaza modelo de otro tenant aunque se obtenga sin Global Scope
+        expect(Gate::forUser($adminA)->allows('view', $patientB))->toBeFalse()
+            ->and(Gate::forUser($adminA)->allows('update', $patientB))->toBeFalse();
+
+        $specOne = Professional::factory()->visitingSpecialist()->for($tenantA)->create(['user_id' => $specOneUser->id]);
+        $specTwo = Professional::factory()->visitingSpecialist()->for($tenantA)->create(['user_id' => $specTwoUser->id]);
+
+        $scheduleOne = SpecialistVisitSchedule::factory()->for($tenantA)->create([
+            'professional_id' => $specOne->id,
+            'status' => VisitScheduleStatus::Confirmed,
+        ]);
+
+        // Especialista visitante NO puede auto-liquidarse honorarios (solo Admin/Facturador)
+        expect(Gate::forUser($specOneUser)->allows('settleFees', $scheduleOne))->toBeFalse()
+            ->and(Gate::forUser($adminA)->allows('settleFees', $scheduleOne))->toBeTrue();
+
+        // Especialista visitante NO puede publicar jornada para otro especialista
+        $this->actingAs($specOneUser);
+
+        Livewire::test('pages::specialists.index')
+            ->set('professional_id', (string) $specTwo->id)
+            ->set('start_date', now($tenantA->timezone)->addDays(2)->toDateString())
+            ->set('start_time', '08:00')
+            ->set('end_time', '12:00')
+            ->set('recurrence_preset', 'once')
+            ->set('max_slots', 6)
+            ->set('slot_duration_minutes', 20)
+            ->call('saveSchedule')
+            ->assertForbidden();
+    });
 });

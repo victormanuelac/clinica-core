@@ -100,7 +100,7 @@ readonly class SignInformedConsentAction
             ]);
 
             $this->auditLog->handle(
-                action: AuditAction::Create,
+                action: AuditAction::Sign,
                 auditable: $consent,
                 actor: $actor,
                 metadata: [

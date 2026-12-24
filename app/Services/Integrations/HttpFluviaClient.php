@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Integrations;
 
 use App\Contracts\Integrations\FluviaClientInterface;
+use App\Data\Integrations\Fluvia\FluviaInventoryConsumptionPayload;
 use App\Data\Integrations\Fluvia\FluviaInvoiceSyncPayload;
 use App\Data\Integrations\Fluvia\FluviaReceiptPayload;
 use App\Data\Integrations\Fluvia\FluviaThirdPartyPayload;
@@ -128,6 +129,27 @@ class HttpFluviaClient implements FluviaClientInterface
 
         return [
             'fluvia_payable_id' => is_string($payableId) || is_int($payableId) ? (string) $payableId : $payload->scheduleReference,
+        ];
+    }
+
+    public function recordInventoryConsumption(
+        ErpConnection $connection,
+        FluviaInventoryConsumptionPayload $payload,
+    ): array {
+        $response = $this->request($connection, $payload->idempotencyKey)
+            ->post('/api/v1/inventario/consumos', $payload->toArray());
+
+        if (! $response->successful()) {
+            throw new RuntimeException(sprintf(
+                'Error registrando consumo de inventario en Fluvia ERP (HTTP %d).',
+                $response->status(),
+            ));
+        }
+
+        $movementId = $response->json('fluvia_movement_id') ?? $response->json('id');
+
+        return [
+            'fluvia_movement_id' => is_string($movementId) || is_int($movementId) ? (string) $movementId : $payload->externalReference,
         ];
     }
 

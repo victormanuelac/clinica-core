@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\Logging\ConfigureJsonPhiSafeLogger;
+use App\Support\Logging\RedactPhiLogProcessor;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -63,6 +65,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'processors' => [RedactPhiLogProcessor::class],
         ],
 
         'daily' => [
@@ -71,6 +74,16 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+            'processors' => [RedactPhiLogProcessor::class],
+        ],
+
+        'json_secure' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/clinica.json.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'max_files' => env('LOG_DAILY_DAYS', 30),
+            'replace_placeholders' => true,
+            'tap' => [ConfigureJsonPhiSafeLogger::class],
         ],
 
         'monthly' => [
@@ -110,7 +123,7 @@ return [
                 'stream' => 'php://stderr',
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
-            'processors' => [PsrLogMessageProcessor::class],
+            'processors' => [PsrLogMessageProcessor::class, RedactPhiLogProcessor::class],
         ],
 
         'syslog' => [

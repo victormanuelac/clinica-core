@@ -37,7 +37,7 @@ readonly class SavePayerContractAction
     {
         $tenantId = $this->tenantContext->id();
 
-        if ($tenantId === null) {
+        if ($tenantId === null || ($existing instanceof PayerContract && $existing->tenant_id !== $tenantId)) {
             throw new RuntimeException('No hay clínica activa en contexto para guardar el contrato.');
         }
 
@@ -47,6 +47,7 @@ readonly class SavePayerContractAction
             $duplicateExists = PayerContract::query()
                 ->where('cucon_code', $cucon)
                 ->when($existing !== null, fn ($query) => $query->whereKeyNot($existing->id))
+                ->lockForUpdate()
                 ->exists();
 
             if ($duplicateExists) {

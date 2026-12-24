@@ -84,6 +84,8 @@ return new #[Title('Agenda clínica')] class extends Component
 
     public string $copay_amount = '0';
 
+    public string $copayPaymentMethod = 'efectivo';
+
     public string $consulting_room = '';
 
     public ?int $selectedAppointmentId = null;
@@ -477,8 +479,8 @@ return new #[Title('Agenda clínica')] class extends Component
 
     public function collectCopayToFluvia(
         int $appointmentId,
-        string $paymentMethod,
-        DispatchAppointmentReceiptToFluviaAction $action,
+        ?string $paymentMethod = null,
+        ?DispatchAppointmentReceiptToFluviaAction $action = null,
     ): void {
         $appointment = Appointment::query()->findOrFail($appointmentId);
         $this->authorize('update', $appointment);
@@ -489,7 +491,11 @@ return new #[Title('Agenda clínica')] class extends Component
             abort(403);
         }
 
-        $action->handle($appointment, $paymentMethod, $user);
+        $method = is_string($paymentMethod) && trim($paymentMethod) !== ''
+            ? trim($paymentMethod)
+            : $this->copayPaymentMethod;
+
+        ($action ?? app(DispatchAppointmentReceiptToFluviaAction::class))->handle($appointment, $method, $user);
 
         Flux::toast(variant: 'success', text: 'Recaudo encolado hacia la caja activa de Fluvia ERP.');
     }

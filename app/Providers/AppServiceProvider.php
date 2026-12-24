@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\Audit\RecordAuditLogAction;
 use App\Contracts\Clinical\ClinicalDocumentPdfRendererInterface;
 use App\Contracts\Integrations\FluviaClientInterface;
 use App\Contracts\Integrations\GoogleCalendarClientInterface;
 use App\Contracts\Rips\DianHealthInvoiceClientInterface;
 use App\Contracts\Rips\MuvClientInterface;
-use App\Services\Clinical\SimpleClinicalPdfRenderer;
+use App\Enums\AuditAction;
+use App\Models\User;
+use App\Services\Clinical\DompdfClinicalPdfRenderer;
 use App\Services\Integrations\HttpFluviaClient;
 use App\Services\Integrations\HttpGoogleCalendarClient;
 use App\Services\Integrations\NullFluviaClient;
@@ -20,9 +23,11 @@ use App\Services\Rips\NullDianHealthInvoiceClient;
 use App\Services\Rips\NullMuvClient;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -34,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TenantContext::class);
-        $this->app->bind(ClinicalDocumentPdfRendererInterface::class, SimpleClinicalPdfRenderer::class);
+        $this->app->bind(ClinicalDocumentPdfRendererInterface::class, DompdfClinicalPdfRenderer::class);
         $this->app->bind(GoogleCalendarClientInterface::class, function ($app): GoogleCalendarClientInterface {
             return config('services.google_calendar.driver') === 'http'
                 ? $app->make(HttpGoogleCalendarClient::class)
@@ -68,6 +73,25 @@ class AppServiceProvider extends ServiceProvider
         if (is_string($trustedProxies) && $trustedProxies !== '') {
             TrustProxies::at($trustedProxies === '*' ? '*' : array_map(trim(...), explode(',', $trustedProxies)));
         }
+
+        Event::listen(Login::class, function (Login $event): void {
+            $tenantId = $this->app->make(TenantContext::class)->id();
+
+            if ($tenantId === null || ! $event->user instanceof User) {
+                return;
+            }
+
+            $this->app->make(RecordAuditLogAction::class)->handle(
+                action: AuditAction::Login,
+                auditable: $event->user,
+                actor: $event->user,
+                metadata: [
+                    'guard' => $event->guard,
+                    'remember' => $event->remember,
+                ],
+                tenantId: $tenantId,
+            );
+        });
     }
 
     /**

@@ -82,7 +82,7 @@ readonly class QueueRipsForMuvAction
             ]);
 
             $this->auditLog->handle(
-                action: AuditAction::Update,
+                action: AuditAction::RipsSubmit,
                 auditable: $locked,
                 actor: $actor,
                 metadata: [

@@ -250,16 +250,51 @@
                 @endif
             </div>
 
-            <x-stark-button
-                type="button"
-                variant="white"
-                size="sm"
-                wire:click="testFluviaConnection"
-                data-test="test-fluvia-btn"
-            >
-                Probar conexión API v1 Fluvia
-            </x-stark-button>
+            <div class="flex flex-wrap items-center gap-2">
+                @if (auth()->user()?->can(\App\Enums\ClinicPermission::TenantSettingsManage->value))
+                    <x-stark-button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        wire:click="openErpConnectionForm"
+                        data-test="configure-fluvia-btn"
+                    >
+                        {{ $showErpForm ? 'Cerrar configuración' : 'Configurar conexión Fluvia' }}
+                    </x-stark-button>
+                @endif
+
+                <x-stark-button
+                    type="button"
+                    variant="white"
+                    size="sm"
+                    wire:click="testFluviaConnection"
+                    data-test="test-fluvia-btn"
+                >
+                    Probar conexión API v1 Fluvia
+                </x-stark-button>
+            </div>
         </div>
+
+        @if ($showErpForm && auth()->user()?->can(\App\Enums\ClinicPermission::TenantSettingsManage->value))
+            <form wire:submit="saveErpConnection" class="mt-4 grid gap-3 border-t-2 border-stark-border pt-4 sm:grid-cols-2">
+                <x-stark-input name="erp_base_url" wire:model="erp_base_url" label="URL base Fluvia ERP" placeholder="https://fluvia.midominio.co" required />
+                <x-stark-input name="erp_tenant_host" wire:model="erp_tenant_host" label="Host del tenant en Fluvia" placeholder="miclinica.fluvia.cloud" required />
+                <x-stark-input name="erp_api_token" type="password" wire:model="erp_api_token" label="Token API v1 (cifrado AES-256)" placeholder="{{ $this->erpConnection ? 'Dejar vacío para conservar actual' : 'Token de API Fluvia' }}" />
+                <x-stark-input name="erp_webhook_secret" type="password" wire:model="erp_webhook_secret" label="Secreto HMAC de webhooks" placeholder="{{ $this->erpConnection ? 'Dejar vacío para conservar actual' : 'whsec_...' }}" />
+                <label class="flex items-center gap-2 text-xs font-medium text-stark-text sm:col-span-2">
+                    <input type="checkbox" wire:model="erp_is_active" class="size-4 rounded-xs border-2 border-stark-dark text-stark-brand focus-visible:ring-2 focus-visible:ring-stark-dark" />
+                    Conexión activa para envíos BFF y webhooks entrantes
+                </label>
+                <div class="flex justify-end gap-2 sm:col-span-2">
+                    <x-stark-button type="button" variant="white" size="sm" wire:click="$set('showErpForm', false)">
+                        Cancelar
+                    </x-stark-button>
+                    <x-stark-button type="submit" variant="brand" size="sm" data-test="save-fluvia-connection-btn">
+                        Guardar conexión ERP
+                    </x-stark-button>
+                </div>
+            </form>
+        @endif
     </x-stark-card>
 
     <x-stark-card contentClass="p-0">
@@ -346,6 +381,22 @@
                         <p class="text-xs text-stark-muted">No hay errores activos pendientes para esta transmisión.</p>
                     @endforelse
                 </div>
+
+                @can('update', $selected)
+                    <div class="space-y-3 rounded-sm border-2 border-stark-border bg-stark-surface2/70 p-3">
+                        <p class="font-display text-xs font-bold text-stark-dark">
+                            Correcciones para Nota de Ajuste RS (sin alterar la HCE cerrada ni la factura DIAN)
+                        </p>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <x-stark-input name="rsCie11Code" wire:model="rsCie11Code" label="Código CIE-11 (opcional)" placeholder="BA00" />
+                            <x-stark-input name="rsCie11Name" wire:model="rsCie11Name" label="Nombre CIE-11 (opcional)" placeholder="Hipertensión esencial" />
+                            <x-stark-input name="rsCupsCode" wire:model="rsCupsCode" label="Código CUPS principal (opcional)" placeholder="890201" />
+                            <x-stark-input name="rsCucon" wire:model="rsCucon" label="Código CUCON (opcional)" placeholder="CUCON-SIIFA-2026-00491" />
+                            <x-stark-input name="rsSiras" wire:model="rsSiras" label="Registro SIRAS (opcional)" placeholder="SIRAS-2026-0001" />
+                            <x-stark-input name="rsAuthorization" wire:model="rsAuthorization" label="Número de autorización (opcional)" placeholder="AUT-2026-88412" />
+                        </div>
+                    </div>
+                @endcan
 
                 <div class="flex flex-wrap justify-end gap-2 border-t-2 border-stark-border pt-3">
                     <x-stark-button

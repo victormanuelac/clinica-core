@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\Integrations\DispatchInventoryConsumptionToFluviaAction;
+use App\Enums\ClinicRole;
 use App\Enums\ColombianDocumentType;
 use App\Enums\DianInvoiceStatus;
 use App\Enums\ErpSyncStatus;
@@ -13,7 +15,11 @@ use App\Models\ErpSyncLog;
 use App\Models\HealthInvoice;
 use App\Models\Patient;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Support\Tenancy\TenantContext;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 
 test('Fluvia sync jobs send idempotency headers and zero PHI/diagnoses', function (): void {
     config(['services.fluvia.driver' => 'http']);
@@ -130,6 +136,76 @@ test('Fluvia incoming webhook enforces HMAC-SHA256, anti-replay timestamp, and i
     $this->call('POST', '/api/webhooks/fluvia/ips-wh', [], [], [], [
         'CONTENT_TYPE' => 'application/json',
         'HTTP_X_FLUVIA_TIMESTAMP' => $expiredTs,
-        'HTTP_X_FLUVIA_SIGNATURE' => $expiredSig,
+        'HTTP_X_FLUVIA_SIGNATURE' => 'sha256='.$expiredSig,
     ], $rawBody)->assertUnauthorized();
+
+    // 5. cartera.factura_pagada liquida el 100% de la factura incluso sin paid_amount en el payload
+    $paidPayload = json_encode([
+        'event_id' => 'evt_fluvia_002',
+        'event' => 'cartera.factura_pagada',
+        'invoice_number' => 'CLIN90001',
+    ], JSON_THROW_ON_ERROR);
+    $paidTs = (string) now()->timestamp;
+    $paidSig = hash_hmac('sha256', $paidTs.'.'.$paidPayload, $secret);
+
+    $this->call('POST', '/api/webhooks/fluvia/ips-wh', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_FLUVIA_TIMESTAMP' => $paidTs,
+        'HTTP_X_FLUVIA_SIGNATURE' => 'sha256='.$paidSig,
+    ], $paidPayload)
+        ->assertOk()
+        ->assertJson(['status' => 'processed', 'duplicate' => false]);
+
+    expect((float) $invoice->fresh()->paid_amount)->toBe(100000.0);
+});
+
+test('admin can configure Fluvia ERP connection from UI and dispatch inventory consumption with zero PHI', function (): void {
+    config(['services.fluvia.driver' => 'http']);
+
+    Http::fake([
+        'https://fluvia.admin.test/api/v1/inventario/consumos' => Http::response(['fluvia_movement_id' => 'mov_inv_4401'], 200),
+    ]);
+
+    $tenant = Tenant::factory()->create(['subdomain' => 'ips-erp-cfg']);
+    $admin = User::factory()->create();
+    $tenant->users()->attach($admin->id, ['is_active' => true]);
+    (new RolesAndPermissionsSeeder)->seedForTenant($tenant);
+
+    app(TenantContext::class)->runForTenant($tenant, function () use ($admin): void {
+        $admin->assignRole(ClinicRole::AdminIps->value);
+        $this->actingAs($admin);
+
+        Livewire::test('pages::rips.index')
+            ->call('openErpConnectionForm')
+            ->set('erp_base_url', 'https://fluvia.admin.test')
+            ->set('erp_tenant_host', 'ips-erp-cfg.fluvia.cloud')
+            ->set('erp_api_token', 'token-erp-admin-2026')
+            ->set('erp_webhook_secret', 'whsec-erp-admin-2026')
+            ->set('erp_is_active', true)
+            ->call('saveErpConnection')
+            ->assertHasNoErrors();
+
+        $connection = ErpConnection::query()->firstOrFail();
+        expect($connection->tenant_host)->toBe('ips-erp-cfg.fluvia.cloud')
+            ->and($connection->canDispatch())->toBeTrue();
+
+        $idempotencyKey = app(DispatchInventoryConsumptionToFluviaAction::class)->handle(
+            externalReference: 'PROC-2026-0091',
+            warehouseCode: 'BOD-CONS-01',
+            items: [
+                ['sku' => 'INS-GUANTE-M', 'quantity' => 2.0, 'unit_code' => 'PAR'],
+            ],
+            actor: $admin,
+        );
+
+        $log = ErpSyncLog::query()->where('idempotency_key', $idempotencyKey)->firstOrFail();
+        expect($log->status)->toBe(ErpSyncStatus::Synced)
+            ->and($log->fluvia_external_id)->toBe('mov_inv_4401')
+            ->and($log->endpoint)->toBe('/api/v1/inventario/consumos');
+    });
+
+    Http::assertSent(static fn ($request): bool => $request->url() === 'https://fluvia.admin.test/api/v1/inventario/consumos'
+        && $request->hasHeader('X-Tenant-Host', 'ips-erp-cfg.fluvia.cloud')
+        && $request->hasHeader('Idempotency-Key')
+        && str_contains($request->body(), 'INS-GUANTE-M'));
 });

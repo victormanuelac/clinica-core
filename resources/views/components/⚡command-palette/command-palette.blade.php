@@ -46,8 +46,8 @@
                     x-ref="paletteInput"
                     type="search"
                     wire:model.live.debounce.150ms="query"
-                    aria-label="Buscar paciente por documento, código CIE o CUPS"
-                    placeholder="Documento de paciente, código CIE-10/11 o CUPS"
+                    aria-label="Buscar paciente por documento o nombre, especialista, código CIE o CUPS"
+                    placeholder="Documento o nombre de paciente, especialista, CIE-10/11 o CUPS"
                     class="w-full rounded-xs bg-transparent text-sm text-stark-text placeholder:text-stark-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
                 />
                 <button
@@ -64,17 +64,31 @@
                     <div class="pb-3">
                         <p class="mb-2 text-xs font-semibold text-stark-muted">Accesos directos</p>
                         <div class="flex flex-wrap gap-2">
-                            <a href="{{ route('agenda.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Agenda clínica</a>
-                            <a href="{{ route('hce.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Historia clínica</a>
-                            <a href="{{ route('patients.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Pacientes</a>
-                            <a href="{{ route('professionals.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Médicos y especialistas</a>
-                            <a href="{{ route('consulting-rooms.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Consultorios</a>
+                            @can('viewAny', \App\Models\Appointment::class)
+                                <a href="{{ route('agenda.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Agenda clínica</a>
+                            @endcan
+                            @can('viewAny', \App\Models\ClinicalEncounter::class)
+                                <a href="{{ route('hce.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Historia clínica</a>
+                            @endcan
+                            @can('viewAny', \App\Models\Patient::class)
+                                <a href="{{ route('patients.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Pacientes</a>
+                                <a href="{{ route('catalogs.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Catálogos CIE / CUPS</a>
+                            @endcan
+                            @can('viewAny', \App\Models\Professional::class)
+                                <a href="{{ route('professionals.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Médicos y especialistas</a>
+                            @endcan
+                            @can('viewAny', \App\Models\ConsultingRoom::class)
+                                <a href="{{ route('consulting-rooms.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Consultorios</a>
+                            @endcan
                             @can('viewAny', \App\Models\User::class)
                                 <a href="{{ route('users.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Usuarios y roles</a>
                             @endcan
-                            <a href="{{ route('contracts.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Contratos CUCON</a>
-                            <a href="{{ route('rips.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Pre-validación RIPS</a>
-                            <a href="{{ route('catalogs.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Catálogos CIE / CUPS</a>
+                            @can('viewAny', \App\Models\PayerContract::class)
+                                <a href="{{ route('contracts.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Contratos CUCON</a>
+                            @endcan
+                            @can('viewAny', \App\Models\RipsTransmission::class)
+                                <a href="{{ route('rips.index') }}" wire:navigate x-on:click="close()" class="rounded-sm border-2 border-stark-dark bg-stark-surface2 px-2.5 py-1 text-xs font-semibold text-stark-dark hover:bg-stark-bg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark">Pre-validación RIPS</a>
+                            @endcan
                         </div>
                     </div>
                 @endif
@@ -84,14 +98,43 @@
                         <p class="mb-2 text-xs font-semibold text-stark-muted">Pacientes</p>
                         <div class="space-y-1.5">
                             @foreach ($this->matchedPatients as $patient)
+                                @php
+                                    $patientTarget = auth()->user()?->can('viewAny', \App\Models\ClinicalEncounter::class)
+                                        ? route('hce.overview', ['patient' => $patient])
+                                        : route('patients.index');
+                                @endphp
                                 <a
-                                    href="{{ route('patients.index') }}"
+                                    href="{{ $patientTarget }}"
                                     wire:navigate
                                     x-on:click="close()"
                                     class="flex items-center justify-between rounded-sm px-2 py-1.5 hover:bg-stark-surface2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
                                 >
                                     <span class="font-medium text-stark-text">{{ $patient->full_name_encrypted }}</span>
                                     <span class="font-mono text-xs tabular-nums text-stark-muted">{{ $patient->document_type->value }} {{ $patient->document_number_encrypted }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if ($this->matchedProfessionals->isNotEmpty())
+                    <div class="py-3">
+                        <p class="mb-2 text-xs font-semibold text-stark-muted">Médicos y especialistas visitantes</p>
+                        <div class="space-y-1.5">
+                            @foreach ($this->matchedProfessionals as $professional)
+                                <a
+                                    href="{{ route('agenda.index', ['prof' => $professional->id]) }}"
+                                    wire:navigate
+                                    x-on:click="close()"
+                                    class="flex items-center justify-between gap-2 rounded-sm px-2 py-1.5 hover:bg-stark-surface2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
+                                >
+                                    <div>
+                                        <span class="font-medium text-stark-text">{{ $professional->user?->name ?? 'Profesional' }}</span>
+                                        <span class="ml-1.5 text-xs text-stark-muted">· {{ $professional->specialty }}</span>
+                                    </div>
+                                    <x-status-badge :variant="$professional->isVisitingSpecialist() ? 'alt' : 'neutral'">
+                                        {{ $professional->isVisitingSpecialist() ? 'Visitante' : 'Planta' }}
+                                    </x-status-badge>
                                 </a>
                             @endforeach
                         </div>

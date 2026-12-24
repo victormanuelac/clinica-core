@@ -14,6 +14,7 @@ use App\Models\ClinicalEncounter;
 use App\Models\CupsProcedure;
 use App\Models\DiagnosisCode;
 use App\Models\PayerContract;
+use App\Models\PayerContractTariff;
 use App\Models\User;
 use App\Support\Clinical\VitalSignsCalculator;
 use App\Support\Tenancy\TenantContext;
@@ -221,17 +222,49 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
 
         $catalog = CupsProcedure::query()->active()->findOrFail($cupsProcedureId);
 
+        $unitValue = null;
+
+        if ($this->payer_contract_id !== '') {
+            $tariff = PayerContractTariff::query()
+                ->where('payer_contract_id', (int) $this->payer_contract_id)
+                ->where('cups_code', $catalog->code)
+                ->where('is_active', true)
+                ->first();
+
+            if ($tariff instanceof PayerContractTariff) {
+                $unitValue = $tariff->unit_value;
+            }
+        }
+
         $this->procedures[] = [
             'cups_procedure_id' => $catalog->id,
             'cups_code' => $catalog->code,
             'description' => $catalog->description,
             'service_group_code' => $catalog->group_code,
             'quantity' => 1,
-            'unit_value' => null,
+            'unit_value' => $unitValue,
         ];
 
         $this->procedureQuery = '';
         $this->autosave($autosave);
+    }
+
+    public function updatedPayerContractId(string $value): void
+    {
+        if ($value === '' || $this->procedures === [] || $this->encounter->isClosed()) {
+            return;
+        }
+
+        $tariffs = PayerContractTariff::query()
+            ->where('payer_contract_id', (int) $value)
+            ->where('is_active', true)
+            ->pluck('unit_value', 'cups_code');
+
+        foreach ($this->procedures as $idx => $proc) {
+            if (($proc['unit_value'] === null || $proc['unit_value'] === '') && isset($tariffs[$proc['cups_code']])) {
+                $this->procedures[$idx]['unit_value'] = (string) $tariffs[$proc['cups_code']];
+            }
+        }
     }
 
     public function removeProcedure(int $index, AutosaveClinicalEvolutionAction $autosave): void
@@ -247,6 +280,12 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
     public function addPrescription(AutosaveClinicalEvolutionAction $autosave): void
     {
         $this->authorize('update', $this->encounter);
+
+        if (! $this->encounter->encounter_type->allowsPrescriptions()) {
+            $this->addError('prescriptions', 'La modalidad Teleorientación no permite prescripción de medicamentos (Res. 1644/2026).');
+
+            return;
+        }
 
         $validated = $this->validate([
             'newMedication' => ['required', 'string', 'max:160'],
@@ -264,6 +303,33 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
 
         $this->reset(['newMedication', 'newDosage', 'newFrequency', 'newDuration']);
         $this->autosave($autosave);
+    }
+
+    public function repeatPreviousPrescriptions(AutosaveClinicalEvolutionAction $autosave): void
+    {
+        $this->authorize('update', $this->encounter);
+
+        if (! $this->encounter->encounter_type->allowsPrescriptions()) {
+            $this->addError('prescriptions', 'La modalidad Teleorientación no permite prescripción de medicamentos (Res. 1644/2026).');
+
+            return;
+        }
+
+        $previous = $this->previousEncounter();
+        $previousEvolution = $previous?->evolution;
+        $priorRx = $previousEvolution !== null ? ($previousEvolution->prescriptions_encrypted ?? []) : [];
+
+        if ($priorRx === []) {
+            Flux::toast(variant: 'warning', text: 'La atención previa no contiene medicamentos formulados.');
+
+            return;
+        }
+
+        $this->prescriptions = array_values($priorRx);
+
+        $this->autosave($autosave);
+
+        Flux::toast(variant: 'success', text: 'Fórmula previa copiada en 1 clic. Revise dosis antes de firmar.');
     }
 
     public function removePrescription(int $index, AutosaveClinicalEvolutionAction $autosave): void

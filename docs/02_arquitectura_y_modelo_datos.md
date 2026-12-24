@@ -93,7 +93,7 @@ flowchart TB
 ## 4. Escalabilidad Arquitectónica hacia Urgencias (Futuro)
 
 El MVP no habilita pantallas de urgencias, pero el MER evita costosas reescrituras posteriores mediante cuatro decisiones estructurales:
-1. **`CLINICAL_ENCOUNTER.encounter_type`:** Enum preparado (`outpatient`, `telemedicine`, `emergency_future`).
+1. **`CLINICAL_ENCOUNTER.encounter_type`:** Enum preparado (`outpatient`, `telemedicine`, `teleorientation`, `emergency_future`), diferenciando `telemedicine` (teleconsulta con prescripción habilitada) de `teleorientation` (sin prescripción médica según Res. 1644 de 2026).
 2. **Campos opcionales en atención:** `triage_level` (nullable, niveles I a V), `arrival_mode` (nullable) y `location_unit_id` (consultorio hoy; box/camilla de observación en el futuro).
 3. **Desacoplamiento de admisión vs. cita:** `appointment_id` es `nullable` en `CLINICAL_ENCOUNTER`, permitiendo crear atenciones de urgencias que no provienen de una cita previa.
 4. **Motor JSON RIPS extensible:** La estructura de serialización soporta activar los nodos `urgencias` y `hospitalizacion` sin cambiar la tabla de transmisiones ni el flujo de obtención del `CUV`.
@@ -101,6 +101,8 @@ El MVP no habilita pantallas de urgencias, pero el MER evita costosas reescritur
 ---
 
 ## 5. Modelo Entidad-Relación (MER)
+
+> **Nota de implementación vigente:** Además del núcleo del MER siguiente, la plataforma incluye las tablas operativas `consulting_rooms` + `consulting_room_professional` (`/consultorios`), `clinic_schedule_settings` (`/agenda/ajustes`), `payer_contract_tariffs` (tarifarios SOAT/ISS/convenio/particular por CUPS vinculados a `payer_contracts`), `medication_codes` (catálogo normativo CUM/IUM/DCI), `erp_connections` (credenciales cifradas BFF por tenant hacia Fluvia ERP, desacopladas de `tenants`), `clinical_document_tokens` (verificación pública QR sin PHI) y `passkeys` (autenticación WebAuthn). La inmutabilidad de `audit_logs`, `clinical_addenda`, `informed_consents`, `clinical_evolutions` firmadas y `clinical_encounters` cerradas se refuerza además con **triggers SQL** (`BEFORE UPDATE` / `BEFORE DELETE`) en MySQL 8.4 y SQLite, e índices `FULLTEXT` en `diagnosis_codes` y `cups_procedures`. Los módulos administrativos `/usuarios`, `/medicos`, `/consultorios` y `/agenda/general` operan bajo el mismo aislamiento `BelongsToTenant` + Spatie `teams`.
 
 ```mermaid
 erDiagram

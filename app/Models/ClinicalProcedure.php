@@ -46,7 +46,7 @@ class ClinicalProcedure extends Model
     protected static function booted(): void
     {
         $guard = static function (self $procedure): void {
-            $encounter = ClinicalEncounter::query()->find($procedure->encounter_id);
+            $encounter = ClinicalEncounter::withoutGlobalScopes()->find($procedure->encounter_id);
 
             if ($encounter instanceof ClinicalEncounter && $encounter->isClosed()) {
                 throw new LogicException('Los procedimientos CUPS de una atención cerrada y firmada son inmutables (Res. 1995/1999).');

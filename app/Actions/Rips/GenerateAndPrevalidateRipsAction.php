@@ -32,12 +32,24 @@ readonly class GenerateAndPrevalidateRipsAction
         private RecordAuditLogAction $auditLog,
     ) {}
 
+    /**
+     * @param  array{
+     *     cups_code?: string|null,
+     *     cie10_code?: string|null,
+     *     cie11_code?: string|null,
+     *     cie11_name?: string|null,
+     *     cucon?: string|null,
+     *     authorization_number?: string|null,
+     *     siras_registration_number?: string|null,
+     * }  $overrides
+     */
     public function handle(
         ClinicalEncounter $encounter,
         RipsOperationType $operationType,
         User $actor,
         ?HealthInvoice $invoice = null,
         ?string $noteNumber = null,
+        array $overrides = [],
     ): RipsTransmission {
         $tenant = $this->tenantContext->get();
 
@@ -45,7 +57,7 @@ readonly class GenerateAndPrevalidateRipsAction
             throw new RuntimeException('No hay clínica activa válida para generar JSON RIPS.');
         }
 
-        return DB::transaction(function () use ($tenant, $encounter, $operationType, $actor, $invoice, $noteNumber): RipsTransmission {
+        return DB::transaction(function () use ($tenant, $encounter, $operationType, $actor, $invoice, $noteNumber, $overrides): RipsTransmission {
             $lockedEncounter = ClinicalEncounter::query()
                 ->with(['patient', 'professional.user', 'payerContract', 'evolution', 'diagnoses', 'procedures', 'appointment'])
                 ->lockForUpdate()
@@ -57,6 +69,7 @@ readonly class GenerateAndPrevalidateRipsAction
                 operationType: $operationType,
                 invoice: $invoice,
                 noteNumber: $noteNumber,
+                overrides: $overrides,
             );
 
             $jsonString = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

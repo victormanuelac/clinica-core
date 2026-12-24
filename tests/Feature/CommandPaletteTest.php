@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ClinicRole;
 use App\Enums\ColombianDocumentType;
 use App\Models\Patient;
+use App\Models\Professional;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -27,6 +28,13 @@ test('command palette searches current tenant patient by blind index and normati
 
     app(TenantContext::class)->runForTenant($tenantA, function () use ($doctorA, $tenantA): void {
         $doctorA->assignRole(ClinicRole::Medico->value);
+
+        $specialistUser = User::factory()->create(['name' => 'Dr. Mateo Valencia']);
+        $tenantA->users()->attach($specialistUser->id, ['is_active' => true]);
+        Professional::factory()->visitingSpecialist()->for($tenantA)->create([
+            'user_id' => $specialistUser->id,
+            'specialty' => 'Ortopedia',
+        ]);
 
         Patient::factory()->for($tenantA)->create([
             'document_type' => ColombianDocumentType::Cc,
@@ -56,6 +64,10 @@ test('command palette searches current tenant patient by blind index and normati
             ->set('query', '79888777')
             ->assertSee('Lucía Méndez')
             ->assertDontSee('Paciente Secreto Tenant B')
+            ->set('query', 'Lucía')
+            ->assertSee('Lucía Méndez')
+            ->set('query', 'Ortopedia')
+            ->assertSee('Dr. Mateo Valencia')
             ->set('query', '890201')
             ->assertSee('Consulta de primera vez por medicina general')
             ->set('query', 'I10')

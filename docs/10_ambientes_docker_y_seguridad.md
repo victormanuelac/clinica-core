@@ -14,7 +14,7 @@ Tres ambientes separados con políticas de datos incompatibles entre sí:
 | **Plantilla env** | `.env.dev.example` → `.env.dev` | `.env.test.example` → `.env` | `.env.prod.example` → `.env` |
 | **`APP_ENV` / `APP_DEBUG`** | `local` / `true` | `staging` / `false` | `production` / `false` |
 | **Base de datos** | `mysql:8.4` (`127.0.0.1:3308`) | `mysql:8.4` (solo red interna) | `mysql:8.4` (solo red `internal: true`) |
-| **Colas y caché** | `redis:7-alpine` (`127.0.0.1:6380`) + `horizon` | `redis:7-alpine` + `horizon` | `redis:7-alpine` + `horizon` (`internal: true`) |
+| **Colas y caché** | `redis:7-alpine` (`127.0.0.1:6380`) + `horizon` | `redis:7-alpine` + `horizon` | `redis:7-alpine` (`internal: true`) + `horizon` + `scheduler` (`clinica_edge` + `clinica_internal`) |
 | **Assets / HMR** | `vite` (`127.0.0.1:5174`, glibc) | Build estático en imagen `prod` | Build estático en imagen `prod` |
 | **Correo** | Mailpit (`127.0.0.1:8026`) | Mailpit (`127.0.0.1:8025`, túnel SSH/SSM) | SMTP TLS real (sin Mailpit) |
 | **Migraciones** | `migrate:fresh --seed` | `migrate:fresh --seed --force` | Backup obligatorio + `migrate --force` |
@@ -32,9 +32,10 @@ Tres ambientes separados con políticas de datos incompatibles entre sí:
    ```bash
    docker compose -f docker-compose.dev.yml up -d --build
    ```
-3. Inicializa clave de aplicación y base de datos con usuario `appuser` (UID `1000`, nunca `root`):
+3. Inicializa clave de aplicación, recarga las variables de entorno en `app`/`horizon` (porque `env_file: .env.dev` inyectó `APP_KEY=` vacío al crear los contenedores) y ejecuta migraciones con usuario `appuser` (UID `1000`, nunca `root`):
    ```bash
    docker compose -f docker-compose.dev.yml exec -u appuser app php artisan key:generate
+   docker compose -f docker-compose.dev.yml up -d --force-recreate app horizon
    docker compose -f docker-compose.dev.yml exec -u appuser app php artisan migrate:fresh --seed
    docker compose -f docker-compose.dev.yml exec -u appuser app php artisan storage:link
    ```
@@ -158,21 +159,26 @@ Cómo funciona `./bin/dev-up` internamente:
 
 ## 3. Controles de Seguridad y Límites de Recursos
 
-Todos los stacks (`dev`, `test`, `prod` y `shared`) fijan límites explícitos de `cpus`, `mem_limit` y `pids_limit` (más `innodb_buffer_pool_size = 256M` en [my.cnf](file:///home/vmac/projects/clinica-app/docker/mysql/my.cnf)) para evitar consumo excesivo o agotamiento de memoria del host:
+Todos los stacks (`dev`, `test`, `prod` y `shared`) fijan límites explícitos de `cpus`, `mem_limit` y `pids_limit` (más `innodb_buffer_pool_size = 256M` en `docker/mysql/my.cnf`) para evitar consumo excesivo o agotamiento de memoria del host:
 
 | Servicio | `dev` / `shared` | `test` | `prod` | `pids_limit` |
 |---|---|---|---|---|
 | `app` (PHP-FPM) | `1.5` CPU / `1024m` | `1.5` CPU / `768m` | `2.0` CPU / `1024m` | `128` |
 | `horizon` | `1.0` CPU / `512m` | `1.0` CPU / `512m` | `1.5` CPU / `768m` | `128` |
+| `scheduler` | Opcional CLI | Opcional CLI | `0.5` CPU / `256m` | `64` |
 | `db` (`mysql:8.4`) | `1.5` CPU / `1024m` | `1.5` CPU / `1024m` | `2.0` CPU / `1536m` | `256` |
 | `redis` | `0.5` CPU / `256m` | `0.5` CPU / `256m` | `0.5` CPU / `384m` | `64` |
 | `nginx` | `0.5` CPU / `128m` | `0.5` CPU / `128m` | `0.5` CPU / `128m` | `64` |
 | `vite` / `mailpit` | `1.0` CPU `512m` / `0.25` CPU `128m` | `mailpit` `0.25` CPU `128m` | No incluidos | `128` / `64` |
 
-1. **Contenedores sin privilegios:** usuario `appuser` (`uid 1000`), `no-new-privileges:true`, `cap_drop: [ALL]` en target `prod`, `disable_functions` y `expose_php = Off` en `docker/8.5/php-prod.ini`.
-2. **Aislamiento de red en producción:** `db` y `redis` operan exclusivamente dentro de la red Docker `internal: true` sin puertos expuestos al host.
-3. **Hardening HTTP y caché clínica:** Nginx (`docker/nginx/snippets/security-headers.conf`) + Laravel (`App\Http\Middleware\SecurityHeaders`) aplican `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSP`, `limit_req` en login/API y `Cache-Control: no-store` en rutas clínicas (`/hce*`, `/pacientes*`, `/agenda*`, `/contratos*`) para evitar persistencia de PHI en caché del navegador.
-4. **Respaldo previo cifrado y alta segura de administradores:**
+1. **Contenedores sin privilegios:** usuario `appuser` (`uid 1000`), `no-new-privileges:true`, `cap_drop: [ALL]` en target `prod`, `php_admin_value[disable_functions]` en `docker/8.5/php-fpm-pool.conf` (aislado a FPM web sin afectar Horizon CLI) y `expose_php = Off` en `docker/8.5/php-prod.ini`.
+2. **Aislamiento de red en producción:** `db` y `redis` operan exclusivamente dentro de la red Docker `internal: true` sin puertos expuestos al host; `app` y `horizon` se conectan a `clinica_internal` (acceso a DB/Redis) y `clinica_edge` (salida controlada a Fluvia ERP, DIAN, MUV y Google Calendar).
+3. **Hardening HTTP, caché clínica y logging JSON sin PHI:** Nginx (`docker/nginx/snippets/security-headers.conf`) + Laravel (`App\Http\Middleware\SecurityHeaders`) aplican `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSP`, `limit_req` en login/API y `Cache-Control: no-store` en todas las rutas clínicas y administrativas (`/hce*`, `/pacientes*`, `/agenda*`, `/especialistas*`, `/medicos*`, `/usuarios*`, `/consultorios*`, `/contratos*`, `/catalogos*`, `/rips*`, `/auditoria*`, `/livewire*`). Producción y staging utilizan `LOG_CHANNEL=json_secure` con `RedactPhiLogProcessor` para eliminar PHI/PII y credenciales de los logs.
+4. **Respaldo previo cifrado y comandos operativos de administración:**
    - `docker/scripts/backup-db.sh` (permisos `700`/`600`, cifrado opcional AES-256) y `docker/scripts/deploy-prod.sh`.
-   - `php artisan clinica:create-superadmin admin@clinica.com --tenant=<subdominio>` genera contraseña aleatoria de 24 caracteres mostrada una sola vez.
-5. **Auditoría automatizada:** `bash bin/audit-docker-security.sh` y tests Pest en `tests/Feature/Security/EnvironmentAndSecurityTest.php`.
+   - `php artisan clinica:create-tenant "Nombre IPS" <subdominio> admin@clinica.com --nit=... --reps=...` aprovisiona una clínica nueva con roles Spatie teams y usuario `AdminIps` (contraseña aleatoria de 24 caracteres mostrada una sola vez).
+   - `php artisan clinica:create-superadmin admin@clinica.com --tenant=<subdominio>` genera o vincula un administrador adicional con contraseña aleatoria de 24 caracteres.
+   - `php artisan clinica:import-catalogs {cie10|cie11|cups} <archivo.csv|json>` importa catálogos oficiales SISPRO de forma idempotente.
+   - `php artisan clinica:check-rips-deadlines` evalúa el semáforo de 22 días hábiles (incluyendo `RipsSinFactura` sin CUV) y envía alertas sin PHI (programado diariamente a las 07:30 `America/Bogota` mediante el servicio `scheduler` en producción).
+   - El cliente MUV (`HttpMuvClient`) soporta `MUV_RIPS_MODE=gateway` (pasarela estándar) y `MUV_RIPS_MODE=docker` (API nativa Docker SISPRO `/api/Auth/LoginSISPRO` + `/api/PaquetesFevRips/CargarFevRips` / `CargarRipsSinFactura` con `xmlFevFile` en Base64).
+5. **Auditoría automatizada:** `bash bin/audit-docker-security.sh` (ejecutado también en GitHub Actions `.github/workflows/tests.yml`) y tests Pest en `tests/Feature/Security/EnvironmentAndSecurityTest.php`.

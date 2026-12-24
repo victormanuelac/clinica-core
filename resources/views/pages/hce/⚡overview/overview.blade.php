@@ -24,6 +24,10 @@
             <p class="mt-1 font-mono text-xs tabular-nums text-stark-muted">
                 {{ $patient->document_type->value }} {{ $patient->document_number_encrypted }}
                 <span class="mx-1 text-stark-border">·</span>
+                F. nac. {{ $patient->birth_date->format('Y-m-d') }}
+                <span class="mx-1 text-stark-border">·</span>
+                {{ $patient->affiliation_regime?->label() ?? 'Sin régimen' }}
+                <span class="mx-1 text-stark-border">·</span>
                 EPS: {{ $patient->eps_code ?? 'Particular / Sin asignar' }}
                 @if ($patient->vida_code)
                     <span class="mx-1 text-stark-border">·</span>
@@ -95,7 +99,8 @@
 
                     <x-stark-select name="encounter_type" wire:model="encounter_type" label="Modalidad de atención" required>
                         <option value="outpatient">Consulta ambulatoria</option>
-                        <option value="telemedicine">Telemedicina</option>
+                        <option value="telemedicine">Teleconsulta (permite prescripción)</option>
+                        <option value="teleorientation">Teleorientación (sin prescripción · Res. 1644/2026)</option>
                     </x-stark-select>
 
                     @if ($this->consultingRooms->isNotEmpty())
@@ -214,7 +219,7 @@
                                     Ver detalle / Nota aclaratoria
                                 </x-stark-button>
                                 <x-stark-button
-                                    :href="route('clinical-documents.download', ['encounter' => $visit, 'type' => 'evolution'])"
+                                    :href="route('clinical-documents.download', ['encounter' => $visit, 'type' => 'summary'])"
                                     variant="secondary"
                                     size="sm"
                                 >
@@ -304,8 +309,8 @@
                             <p class="font-display font-bold text-stark-dark">Notas aclaratorias ({{ $visit->addenda->count() }})</p>
                             @foreach ($visit->addenda as $addendum)
                                 <p wire:key="visit-addendum-{{ $addendum->id }}" class="text-stark-text">
-                                    <span class="font-mono text-[11px] text-stark-muted">{{ $addendum->recorded_at->setTimezone($tz)->format('Y-m-d H:i') }}</span>
-                                    · <strong>{{ $addendum->reason }}:</strong> {{ $addendum->note_encrypted }}
+                                    <span class="font-mono text-[11px] text-stark-muted">{{ $addendum->created_at?->setTimezone($tz)->format('Y-m-d H:i') }}</span>
+                                    · <strong>{{ $addendum->reason }}:</strong> {{ $addendum->addendum_text_encrypted }}
                                 </p>
                             @endforeach
                         </div>

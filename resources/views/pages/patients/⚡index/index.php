@@ -47,7 +47,15 @@ return new #[Title('Pacientes')] class extends Component
 
     public string $email = '';
 
+    public string $address = '';
+
+    public string $municipality_code = '76001';
+
+    public string $zone_code = '01';
+
     public string $eps_code = '';
+
+    public string $vida_code = '';
 
     public string $affiliation_regime = 'contributivo';
 
@@ -62,7 +70,7 @@ return new #[Title('Pacientes')] class extends Component
 
     public function interpretScan(ColombianIdParser $parser): void
     {
-        $this->authorize('create', Patient::class);
+        $this->authorize('viewAny', Patient::class);
         $this->scanError = null;
 
         $parsed = $parser->parse($this->scanPayload);
@@ -72,6 +80,26 @@ return new #[Title('Pacientes')] class extends Component
 
             return;
         }
+
+        $tenantId = app(TenantContext::class)->id();
+
+        if ($tenantId !== null) {
+            $existing = Patient::query()
+                ->findByDocument($tenantId, $parsed->documentNumber, $parsed->documentType)
+                ->first();
+
+            if ($existing instanceof Patient) {
+                $this->searchDocument = $parsed->documentNumber;
+                $this->showCreateForm = false;
+                $this->scanPayload = '';
+
+                Flux::toast(variant: 'info', text: 'Paciente encontrado en la clínica por lectura de cédula.');
+
+                return;
+            }
+        }
+
+        $this->authorize('create', Patient::class);
 
         $this->document_type = $parsed->documentType->value;
         $this->document_number = $parsed->documentNumber;
@@ -99,7 +127,11 @@ return new #[Title('Pacientes')] class extends Component
         $this->biological_sex = $patient->biological_sex->value;
         $this->phone = $patient->phone_encrypted ?? '';
         $this->email = $patient->email_encrypted ?? '';
+        $this->address = $patient->address_encrypted ?? '';
+        $this->municipality_code = $patient->municipality_code ?? '76001';
+        $this->zone_code = $patient->zone_code ?? '01';
         $this->eps_code = $patient->eps_code ?? '';
+        $this->vida_code = $patient->vida_code ?? '';
         $this->affiliation_regime = $patient->affiliation_regime !== null
             ? $patient->affiliation_regime->value
             : 'contributivo';
@@ -118,11 +150,15 @@ return new #[Title('Pacientes')] class extends Component
             'birth_date',
             'phone',
             'email',
+            'address',
             'eps_code',
+            'vida_code',
             'allergies',
             'habeas_data_accepted',
             'showCreateForm',
         ]);
+        $this->municipality_code = '76001';
+        $this->zone_code = '01';
         $this->resetValidation();
     }
 
@@ -145,7 +181,11 @@ return new #[Title('Pacientes')] class extends Component
             'biological_sex' => ['required', Rule::enum(BiologicalSex::class)],
             'phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:160'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'municipality_code' => ['nullable', 'string', 'max:10'],
+            'zone_code' => ['nullable', 'in:01,02'],
             'eps_code' => ['nullable', 'string', 'max:20'],
+            'vida_code' => ['nullable', 'string', 'max:64'],
             'affiliation_regime' => ['nullable', Rule::enum(AffiliationRegime::class)],
             'allergies' => ['nullable', 'string', 'max:500'],
         ];
@@ -173,7 +213,11 @@ return new #[Title('Pacientes')] class extends Component
             'biological_sex' => $validated['biological_sex'],
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'municipality_code' => ($validated['municipality_code'] ?? '') !== '' ? trim((string) $validated['municipality_code']) : null,
+            'zone_code' => ($validated['zone_code'] ?? '') !== '' ? (string) $validated['zone_code'] : '01',
             'eps_code' => $validated['eps_code'] ?? null,
+            'vida_code' => ($validated['vida_code'] ?? '') !== '' ? trim((string) $validated['vida_code']) : null,
             'affiliation_regime' => $validated['affiliation_regime'] ?? null,
             'allergies' => $validated['allergies'] ?? null,
         ];
@@ -203,14 +247,37 @@ return new #[Title('Pacientes')] class extends Component
             return new Collection;
         }
 
-        $query = Patient::query()->latest('id');
-        $cleanDoc = Patient::normalizeDocumentNumber($this->searchDocument);
+        $rawSearch = trim($this->searchDocument);
 
-        if ($cleanDoc !== '') {
-            $query->findByDocument($tenantId, $cleanDoc);
+        if ($rawSearch === '') {
+            return Patient::query()->latest('id')->limit(50)->get();
         }
 
-        return $query->limit(50)->get();
+        $cleanDoc = Patient::normalizeDocumentNumber($rawSearch);
+
+        if ($cleanDoc !== '') {
+            $byDocument = Patient::query()
+                ->findByDocument($tenantId, $cleanDoc)
+                ->limit(50)
+                ->get();
+
+            if ($byDocument->isNotEmpty()) {
+                return $byDocument;
+            }
+        }
+
+        $needle = mb_strtolower($rawSearch);
+
+        return Patient::query()
+            ->latest('id')
+            ->limit(250)
+            ->get()
+            ->filter(static function (Patient $patient) use ($needle): bool {
+                return str_contains(mb_strtolower($patient->full_name_encrypted), $needle)
+                    || str_contains(mb_strtolower($patient->document_number_encrypted), $needle);
+            })
+            ->take(50)
+            ->values();
     }
 
     /**

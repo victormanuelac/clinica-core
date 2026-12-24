@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\ClinicPermission;
 use App\Models\ConsultingRoom;
 use App\Models\User;
+use App\Support\Tenancy\TenantContext;
 
 class ConsultingRoomPolicy
 {
@@ -25,6 +26,12 @@ class ConsultingRoomPolicy
 
     public function update(User $user, ConsultingRoom $consultingRoom): bool
     {
-        return $user->can(ClinicPermission::TenantSettingsManage->value);
+        return $this->belongsToActiveTenant($consultingRoom->tenant_id)
+            && $user->can(ClinicPermission::TenantSettingsManage->value);
+    }
+
+    private function belongsToActiveTenant(int $tenantId): bool
+    {
+        return app(TenantContext::class)->id() === $tenantId;
     }
 }

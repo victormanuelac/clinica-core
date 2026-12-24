@@ -97,14 +97,21 @@ readonly class ProcessFluviaWebhookAction
                         ->lockForUpdate()
                         ->first();
 
-                    if ($invoice instanceof HealthInvoice && $paidAmount !== null) {
-                        $newPaid = $eventType === 'cartera.factura_pagada'
-                            ? (float) $invoice->total_amount
-                            : min((float) $invoice->total_amount, (float) $invoice->paid_amount + $paidAmount);
+                    if ($invoice instanceof HealthInvoice) {
+                        if ($eventType === 'cartera.factura_pagada') {
+                            $invoice->update([
+                                'paid_amount' => number_format((float) $invoice->total_amount, 2, '.', ''),
+                            ]);
+                        } elseif ($paidAmount !== null) {
+                            $newPaid = min(
+                                (float) $invoice->total_amount,
+                                max(0.0, (float) $invoice->paid_amount + $paidAmount),
+                            );
 
-                        $invoice->update([
-                            'paid_amount' => number_format($newPaid, 2, '.', ''),
-                        ]);
+                            $invoice->update([
+                                'paid_amount' => number_format($newPaid, 2, '.', ''),
+                            ]);
+                        }
                     }
                 } elseif ($eventType === 'caja.turno_cerrado') {
                     $connection->update([

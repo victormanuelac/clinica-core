@@ -147,6 +147,10 @@ readonly class SaveTenantUserAction
 
             app(PermissionRegistrar::class)->setPermissionsTeamId($tenant->id);
             $user->unsetRelation('roles')->unsetRelation('permissions');
+            $previousRoles = $user->getRoleNames()->sort()->values()->all();
+            $sortedNewRoles = $roleValues;
+            sort($sortedNewRoles);
+
             $user->syncRoles($roleValues);
 
             $this->auditLog->handle(
@@ -160,6 +164,20 @@ readonly class SaveTenantUserAction
                 ],
                 tenantId: $tenant->id,
             );
+
+            if ($previousRoles !== $sortedNewRoles) {
+                $this->auditLog->handle(
+                    action: AuditAction::PermissionChange,
+                    auditable: $user,
+                    actor: $actor,
+                    metadata: [
+                        'target_user_id' => $user->id,
+                        'previous_roles' => implode(',', $previousRoles),
+                        'new_roles' => implode(',', $sortedNewRoles),
+                    ],
+                    tenantId: $tenant->id,
+                );
+            }
 
             return $user->fresh(['roles']) ?? $user;
         });

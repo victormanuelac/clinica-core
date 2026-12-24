@@ -51,7 +51,8 @@
 
                     <x-stark-select name="encounter_type" wire:model="encounter_type" label="Modalidad de atención" required>
                         <option value="outpatient">Consulta ambulatoria</option>
-                        <option value="telemedicine">Telemedicina</option>
+                        <option value="telemedicine">Teleconsulta (permite prescripción)</option>
+                        <option value="teleorientation">Teleorientación (sin prescripción · Res. 1644/2026)</option>
                     </x-stark-select>
 
                     <x-stark-input name="location_unit" wire:model="location_unit" label="Consultorio / Unidad" />

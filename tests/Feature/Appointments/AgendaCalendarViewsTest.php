@@ -361,3 +361,67 @@ test('google calendar freebusy filters synced appointments and degrades cleanly 
             ->and($res['blocks'][0]['end_time'])->toBe('13:00');
     });
 });
+
+test('visiting specialist recurrence rules evaluate ISO weekday codes and monthly ordinals accurately', function (): void {
+    $tenant = Tenant::factory()->create(['subdomain' => 'ips-rec']);
+    $specialistUser = User::factory()->create(['name' => 'Dr. Recurrencia']);
+    $tenant->users()->attach($specialistUser->id, ['is_active' => true]);
+
+    app(TenantContext::class)->runForTenant($tenant, function () use ($specialistUser, $tenant): void {
+        $specialist = Professional::factory()->visitingSpecialist()->for($tenant)->create([
+            'user_id' => $specialistUser->id,
+        ]);
+
+        $firstThirdFriday = SpecialistVisitSchedule::factory()->for($tenant)->create([
+            'professional_id' => $specialist->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+            'start_time' => '08:00:00',
+            'end_time' => '13:00:00',
+            'recurrence_rule' => [
+                'frequency' => 'monthly',
+                'weekdays' => ['FR'],
+                'ordinals' => [1, 3],
+                'label' => '1er y 3er viernes',
+            ],
+            'status' => VisitScheduleStatus::Published,
+        ]);
+
+        $lastSaturday = SpecialistVisitSchedule::factory()->for($tenant)->create([
+            'professional_id' => $specialist->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+            'start_time' => '08:00:00',
+            'end_time' => '12:00:00',
+            'recurrence_rule' => [
+                'frequency' => 'monthly',
+                'weekdays' => ['SA'],
+                'ordinals' => [-1],
+                'label' => 'Último sábado del mes',
+            ],
+            'status' => VisitScheduleStatus::Published,
+        ]);
+
+        $service = app(AgendaCalendarDataService::class);
+        $tz = $tenant->timezone;
+
+        // Diciembre 2026: viernes son 4 (1º), 11 (2º), 18 (3º), 25 (4º)
+        expect($service->scheduleAppliesToDate($firstThirdFriday, CarbonImmutable::parse('2026-12-04', $tz)))->toBeTrue()
+            ->and($service->scheduleAppliesToDate($firstThirdFriday, CarbonImmutable::parse('2026-12-11', $tz)))->toBeFalse()
+            ->and($service->scheduleAppliesToDate($firstThirdFriday, CarbonImmutable::parse('2026-12-18', $tz)))->toBeTrue()
+            ->and($service->scheduleAppliesToDate($firstThirdFriday, CarbonImmutable::parse('2026-12-25', $tz)))->toBeFalse()
+            ->and($service->scheduleAppliesToDate($firstThirdFriday, CarbonImmutable::parse('2026-12-05', $tz)))->toBeFalse();
+
+        // Diciembre 2026: último sábado es el 26 (no el 19)
+        expect($service->scheduleAppliesToDate($lastSaturday, CarbonImmutable::parse('2026-12-19', $tz)))->toBeFalse()
+            ->and($service->scheduleAppliesToDate($lastSaturday, CarbonImmutable::parse('2026-12-26', $tz)))->toBeTrue();
+
+        $schedules = SpecialistVisitSchedule::query()->with('professional.user')->get();
+        $blocksDec04 = $service->visitingBlocksForDate($schedules, CarbonImmutable::parse('2026-12-04', $tz), 7, 20);
+        $blocksDec11 = $service->visitingBlocksForDate($schedules, CarbonImmutable::parse('2026-12-11', $tz), 7, 20);
+
+        expect($blocksDec04)->toHaveCount(1)
+            ->and($blocksDec04[0]['schedule']->id)->toBe($firstThirdFriday->id)
+            ->and($blocksDec11)->toBeEmpty();
+    });
+});

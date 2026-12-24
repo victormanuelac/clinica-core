@@ -18,6 +18,26 @@
 <div
     x-data="{
         open: false,
+        trapFocus(event) {
+            const panel = this.$refs.panel;
+            if (! panel) return;
+            const focusables = Array.from(panel.querySelectorAll('a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex=\'-1\'])'))
+                .filter((el) => el.offsetParent !== null);
+            if (focusables.length === 0) {
+                event.preventDefault();
+                panel.focus();
+                return;
+            }
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+                event.preventDefault();
+                last.focus();
+            } else if (! event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        },
         init() {
             this.$watch('open', (value) => {
                 document.body.classList.toggle('overflow-hidden', value);
@@ -30,6 +50,7 @@
     x-on:open-stark-modal.window="if ($event.detail === '{{ $name }}') open = true"
     x-on:close-stark-modal.window="if ($event.detail === '{{ $name }}') open = false"
     x-on:keydown.escape.window="open = false"
+    x-on:keydown.tab="if (open) trapFocus($event)"
     x-show="open"
     x-cloak
     class="fixed inset-0 z-50 flex items-center justify-center bg-stark-dark/55 p-4"
