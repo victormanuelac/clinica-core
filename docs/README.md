@@ -16,7 +16,10 @@ Sistema SaaS multi-tenant de **Historias Clínicas Electrónicas (HCE)**, **agen
 | `08_stack_laravel_boost_y_entorno.md` | Stack confirmado (PHP/Laravel, MySQL 8.4, Livewire + Blaze, Spatie Permission, Laravel Boost), arquitectura de carpetas y flujo de calidad. | Al configurar el entorno local, CI/CD o nuevos módulos. |
 | `09_sistema_diseno_stark_sand.md` | Sistema de diseño **Stark Sand** adaptado a `clinica-app` (tokens, tipografía Space Grotesk + Figtree, sombras brutales, componentes `<x-stark-*>` y reglas de accesibilidad). | Antes de crear o modificar cualquier vista Blade/Livewire o token CSS. |
 | `10_ambientes_docker_y_seguridad.md` | Ambientes Docker (`dev`, `test`, `prod`), modo de recursos compartidos (`./bin/dev-up` / `./bin/dev-down`), comandos de migración, límites de recursos y hardening de seguridad. | Al levantar Docker en local, operar recursos compartidos o preparar staging/producción. |
+| `HANDOFF_SESION.md` | Bitácora técnica viva de cierres de fase, métricas verificadas, decisiones tomadas y pendientes abiertos entre sesiones. | Al iniciar o cerrar una sesión de trabajo relevante. |
 
-## Reglas para Agentes de IA
+## Reglas y Skills para Agentes de IA
 
-Las reglas operativas obligatorias del repositorio viven en `.ai/guidelines/*.md` y se sincronizan con `php artisan boost:update`. Ningún desarrollo debe contradecir dichas reglas ni mezclar datos sensibles de historia clínica con el ERP externo.
+- Las guías normativas y arquitectónicas obligatorias del repositorio viven en `.ai/guidelines/*.md` y se sincronizan con `php artisan boost:update`.
+- Los skills de gobernanza y calidad viven en `.ai/skills/` (`code-evaluator`, `docs-sync`, `release-governance`, `stark-sand-ui`, `unslop`, `docker-security-audit`) y se descubren automáticamente en Antigravity vía `.agents/skills.json`.
+- Ningún desarrollo debe contradecir dichas reglas ni mezclar datos sensibles de historia clínica (PHI) con el Landlord ni con el ERP externo.

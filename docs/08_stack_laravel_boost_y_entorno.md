@@ -36,34 +36,45 @@ Todo módulo funcional debe seguir estrictamente esta estructura:
 app/
 ├── Actions/
 │   ├── Appointments/      # Agendamiento, reprogramación, estados y ajustes horarios
-│   ├── Audit/             # Bitácora inmutable de auditoría sin PHI
+│   ├── Audit/             # Bitácora inmutable de auditoría clínica sin PHI
 │   ├── Calendar/          # Conexión, pausa y desvinculación Google Calendar OAuth2
-│   ├── Clinic/            # Consultorios, médicos y usuarios/roles por sede
+│   ├── Catalogs/          # Importación CSV/JSON de catálogos normativos globales (CIE-10/11, CUPS, CUM)
+│   ├── Clinic/            # Consultorios, médicos y usuarios/roles por sede (con enforcement de cuotas SaaS)
 │   ├── Clinical/          # Apertura, evolución SOAP, cierre SHA-256, addenda, consentimientos y PDFs
 │   ├── Contracts/         # Contratos pagadores con CUCON
-│   ├── Integrations/      # Conexión Fluvia, recaudos, consumos, reintentos y webhooks HMAC
+│   ├── Integrations/      # Conexión Fluvia ERP clínica, recaudos, consumos, reintentos y webhooks HMAC
+│   ├── Landlord/          # CRUD tenants, planes SaaS, suscripciones, facturación Fluvia SaaS, webhooks y auditoría Landlord
 │   ├── Patients/          # Registro y edición de pacientes cifrados (Ley 1581)
 │   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas RS y paquete ZIP
 │   ├── Specialists/       # Jornadas visitantes recurrentes y liquidación de honorarios CxP
 │   └── Tenancy/           # Aprovisionamiento multi-tenant
-├── Console/Commands/      # clinica:create-tenant, create-superadmin, import-catalogs, check-rips-deadlines, pilot-readiness
-├── Contracts/             # Interfaces de integraciones externas y renderizador PDF (Dompdf)
+├── Console/Commands/      # 8 comandos: clinica:create-tenant, create-superadmin, create-landlord-admin,
+│                          # import-catalogs, check-rips-deadlines, pilot-readiness,
+│                          # saas-billing-cycle, saas-reconcile-fluvia
+├── Contracts/             # Interfaces de integraciones externas (clínicas y Landlord/FluviaSaaS) y renderizador PDF
 ├── Data/                  # DTOs readonly tipados entre capas (cero PHI hacia externos)
-├── Enums/                 # Estados de cita, tipo documento, estado MUV, roles, permisos, auditoría
+├── Enums/                 # Estados clínicos/cita/MUV/roles/auditoría + enums SaaS (TenantStatus, LandlordRole, SaasInvoiceStatus, etc.)
 ├── Http/
-│   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, webhooks Fluvia
-│   └── Middleware/        # ResolveTenantContext, EnforceClinicalSessionIdleTimeout, SecurityHeaders
-├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (rips, integrations)
+│   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, webhooks Fluvia ERP y Fluvia SaaS
+│   └── Middleware/        # ResolveTenantContext, EnforceClinicalSessionIdleTimeout, SecurityHeaders,
+│                          # EnsureLandlordUser, EnsureLandlordTwoFactorConfirmed, EnsureTenantFeatureEnabled
+├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos + Jobs/Landlord/ de facturación SaaS)
 ├── Livewire/Concerns/     # Traits compartidos de módulos MFC (HasUnifiedProfessionalsModule)
-├── Models/                # 19 modelos con BelongsToTenant + 4 globales (Tenant, User, DiagnosisCode, CupsProcedure)
+├── Models/                # 35 modelos (23 con BelongsToTenant + 12 globales/Landlord: Tenant, User, SaasPlan,
+│                          # TenantSubscription, SaasInvoice, LandlordAuditLog, LandlordBillingConnection,
+│                          # LandlordBillingSyncLog, DiagnosisCode, CupsProcedure, MedicationCode, etc.)
 ├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI
-├── Policies/              # 12 Policies multi-tenant con verificación explícita de tenant_id
-├── Services/              # AgendaCalendarDataService, DompdfClinicalPdfRenderer, RIPS/MUV/DIAN y Fluvia/Google
+├── Policies/              # 14 Policies (12 multi-tenant clínicas + 2 Landlord: TenantPolicy, SaasPlanPolicy)
+├── Services/              # Servicios clínicos (Agenda, PDF, RIPS/MUV, Fluvia/Google) + Services/Landlord/ y Services/Tenancy/
 └── Support/               # Logging JSON anti-PHI, calendario Emiliani, QR, parser cédula, signos vitales
 
-resources/views/pages/     # Páginas Livewire 4 MFC/SFC (agenda, agenda/general, agenda/ajustes,
-                           # consultorios, medicos, especialistas, usuarios, hce, hce/overview,
-                           # hce/show, pacientes, contratos, catalogos, rips, auditoria, settings)
+resources/views/pages/     # 26 páginas Livewire 4 MFC (16 clínicas: agenda, agenda/general, agenda/ajustes,
+                           # consultorios, medicos, especialistas, usuarios, hce, hce/overview, hce/show,
+                           # pacientes, contratos, catalogos, rips, auditoria, settings;
+                           # 10 Landlord en pages/landlord/: dashboard, planes, billing, catalogs, health,
+                           # audit, tenants/{index,create,show,edit})
+.ai/skills/                # 6 skills versionados (code-evaluator, docs-sync, release-governance,
+                           # stark-sand-ui, unslop, docker-security-audit) descubiertos vía .agents/skills.json
 tests/Feature/ArchTest.php # Pruebas de arquitectura Pest (strict_types, readonly Actions, Models, Enums)
 ```
 
