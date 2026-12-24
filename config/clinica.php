@@ -28,4 +28,9 @@ return [
     ],
 
     'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    'support' => [
+        'fallback_email' => env('CLINICA_SUPPORT_EMAIL', 'soporte@clinica.cloud'),
+        'external_status_url' => env('CLINICA_STATUS_PAGE_URL'),
+    ],
 ];

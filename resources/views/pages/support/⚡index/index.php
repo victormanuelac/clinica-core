@@ -4,21 +4,37 @@ declare(strict_types=1);
 
 use App\Actions\Support\CreateSupportTicketAction;
 use App\Actions\Support\ReplySupportTicketAction;
+use App\Actions\Support\SaveTenantSupportChannelAction;
 use App\Actions\Support\SubmitSupportCsatAction;
+use App\Actions\Support\SubmitSupportNpsAction;
+use App\Actions\Support\SubmitSupportSuggestionAction;
+use App\Actions\Support\TestTenantSupportChannelAction;
+use App\Actions\Support\ToggleSupportSuggestionVoteAction;
+use App\Enums\ClinicRole;
+use App\Enums\SupportChannelType;
+use App\Enums\SupportSuggestionStatus;
 use App\Enums\SupportTicketCategory;
 use App\Enums\SupportTicketPriority;
 use App\Enums\SupportTicketSource;
+use App\Models\HelpArticle;
+use App\Models\SupportNpsResponse;
+use App\Models\SupportSuggestion;
+use App\Models\SupportSuggestionVote;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
 use App\Models\Tenant;
+use App\Models\TenantSupportChannel;
 use App\Models\User;
 use App\Policies\SupportTicketPolicy;
+use App\Services\Support\ClinicOnboardingChecklistService;
+use App\Services\Support\ContextualHelpService;
 use App\Services\Support\SupportAttachmentService;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -31,6 +47,48 @@ return new #[Title('Ayuda y soporte')] class extends Component
 {
     use WithFileUploads;
     use WithPagination;
+
+    public string $activeTab = 'tickets';
+
+    public string $helpSearch = '';
+
+    public ?int $npsScore = null;
+
+    public string $npsComment = '';
+
+    // S5: Canales Telegram / WhatsApp decididos por AdminIps
+    public bool $telegramEnabled = false;
+
+    public string $telegramChatId = '';
+
+    public string $telegramBotToken = '';
+
+    public bool $telegramNotifyReply = true;
+
+    public bool $telegramNotifyStatus = true;
+
+    public bool $telegramNotifyIncident = true;
+
+    public bool $whatsappEnabled = false;
+
+    public string $whatsappPhone = '';
+
+    public string $whatsappPhoneNumberId = '';
+
+    public string $whatsappAccessToken = '';
+
+    public bool $whatsappNotifyReply = true;
+
+    public bool $whatsappNotifyStatus = true;
+
+    public bool $whatsappNotifyIncident = true;
+
+    // S5: Sugerencias comunitarias anónimas
+    public string $suggestionCategory = 'otro';
+
+    public string $suggestionTitle = '';
+
+    public string $suggestionDescription = '';
 
     public string $search = '';
 
@@ -91,6 +149,8 @@ return new #[Title('Ayuda y soporte')] class extends Component
                 $this->selectedTicketId = $found->id;
             }
         }
+
+        $this->hydrateChannels();
     }
 
     public function updatedSearch(): void
@@ -240,6 +300,276 @@ return new #[Title('Ayuda y soporte')] class extends Component
         unset($this->selectedTicket);
 
         Flux::toast(heading: 'Gracias por tu calificación', text: 'Tu evaluación quedó registrada sin datos clínicos.', variant: 'success');
+    }
+
+    public function submitNps(int $score, SubmitSupportNpsAction $action): void
+    {
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        $this->npsScore = $score;
+        $action->handle($tenant, $user, $score, $this->npsComment);
+        unset($this->currentQuarterNps);
+
+        Flux::toast(heading: 'NPS registrado', text: 'Gracias por evaluar Clinica Core este trimestre.', variant: 'success');
+    }
+
+    /**
+     * @return Collection<int, HelpArticle>
+     */
+    #[Computed]
+    public function helpArticles(): Collection
+    {
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(ContextualHelpService::class)->forContext(
+            tenant: $tenant,
+            user: $user,
+            search: $this->helpSearch,
+        );
+    }
+
+    /**
+     * @return array{
+     *     completed_count: int,
+     *     total_count: int,
+     *     percent: int,
+     *     steps: array<int, array{key: string, title: string, description: string, completed: bool, route_name: string}>
+     * }
+     */
+    #[Computed]
+    public function onboardingChecklist(): array
+    {
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+
+        return app(ClinicOnboardingChecklistService::class)->forTenant($tenant);
+    }
+
+    #[Computed]
+    public function isAdminIps(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user->hasRole(ClinicRole::AdminIps->value);
+    }
+
+    #[Computed]
+    public function currentQuarterNps(): ?SupportNpsResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return SupportNpsResponse::query()
+            ->where('user_id', $user->id)
+            ->where('quarter', SubmitSupportNpsAction::currentQuarter())
+            ->first();
+    }
+
+    public function saveTelegramChannel(SaveTenantSupportChannelAction $action): void
+    {
+        $this->authorize('manageChannels', SupportTicket::class);
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        $action->handle($tenant, $user, SupportChannelType::Telegram, [
+            'is_enabled' => $this->telegramEnabled,
+            'destination' => $this->telegramChatId,
+            'bot_token' => $this->telegramBotToken,
+            'notify_on_reply' => $this->telegramNotifyReply,
+            'notify_on_status_change' => $this->telegramNotifyStatus,
+            'notify_on_incident' => $this->telegramNotifyIncident,
+        ]);
+
+        $this->telegramBotToken = '';
+        unset($this->telegramChannel);
+        Flux::toast(heading: 'Canal Telegram guardado', text: 'Preferencias cifradas actualizadas sin PHI.', variant: 'success');
+    }
+
+    public function testTelegramChannel(TestTenantSupportChannelAction $action): void
+    {
+        $this->authorize('manageChannels', SupportTicket::class);
+        $channel = $this->telegramChannel();
+
+        if (! $channel instanceof TenantSupportChannel) {
+            return;
+        }
+
+        /** @var User $user */
+        $user = auth()->user();
+        $ok = $action->handle($channel, $user);
+        unset($this->telegramChannel);
+
+        Flux::toast(
+            heading: $ok ? 'Prueba Telegram enviada' : 'Error probando Telegram',
+            text: $ok ? 'Verifica el mensaje de prueba en el chat configurado.' : (string) ($channel->refresh()->last_error ?? 'No se pudo enviar.'),
+            variant: $ok ? 'success' : 'danger',
+        );
+    }
+
+    public function saveWhatsAppChannel(SaveTenantSupportChannelAction $action): void
+    {
+        $this->authorize('manageChannels', SupportTicket::class);
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        $action->handle($tenant, $user, SupportChannelType::WhatsApp, [
+            'is_enabled' => $this->whatsappEnabled,
+            'destination' => $this->whatsappPhone,
+            'phone_number_id' => $this->whatsappPhoneNumberId,
+            'access_token' => $this->whatsappAccessToken,
+            'notify_on_reply' => $this->whatsappNotifyReply,
+            'notify_on_status_change' => $this->whatsappNotifyStatus,
+            'notify_on_incident' => $this->whatsappNotifyIncident,
+        ]);
+
+        $this->whatsappAccessToken = '';
+        unset($this->whatsappChannel);
+        Flux::toast(heading: 'Canal WhatsApp guardado', text: 'Preferencias cifradas actualizadas sin PHI.', variant: 'success');
+    }
+
+    public function testWhatsAppChannel(TestTenantSupportChannelAction $action): void
+    {
+        $this->authorize('manageChannels', SupportTicket::class);
+        $channel = $this->whatsappChannel();
+
+        if (! $channel instanceof TenantSupportChannel) {
+            return;
+        }
+
+        /** @var User $user */
+        $user = auth()->user();
+        $ok = $action->handle($channel, $user);
+        unset($this->whatsappChannel);
+
+        Flux::toast(
+            heading: $ok ? 'Prueba WhatsApp enviada' : 'Error probando WhatsApp',
+            text: $ok ? 'Verifica el mensaje de prueba en el número configurado.' : (string) ($channel->refresh()->last_error ?? 'No se pudo enviar.'),
+            variant: $ok ? 'success' : 'danger',
+        );
+    }
+
+    public function submitSuggestion(SubmitSupportSuggestionAction $action): void
+    {
+        $this->authorize('create', SupportTicket::class);
+        $this->validate([
+            'suggestionCategory' => ['required', 'string'],
+            'suggestionTitle' => ['required', 'string', 'min:5', 'max:180'],
+            'suggestionDescription' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        /** @var Tenant $tenant */
+        $tenant = app(TenantContext::class)->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        $action->handle(
+            tenant: $tenant,
+            author: $user,
+            category: SupportTicketCategory::from($this->suggestionCategory),
+            title: $this->suggestionTitle,
+            description: $this->suggestionDescription,
+        );
+
+        $this->reset(['suggestionTitle', 'suggestionDescription']);
+        unset($this->publicSuggestions);
+        Flux::toast(heading: 'Sugerencia enviada', text: 'Quedó en moderación anónima antes de publicarse.', variant: 'success');
+    }
+
+    public function toggleSuggestionVote(int $suggestionId, ToggleSupportSuggestionVoteAction $action): void
+    {
+        $this->authorize('viewAny', SupportTicket::class);
+        $suggestion = SupportSuggestion::query()->findOrFail($suggestionId);
+        /** @var User $user */
+        $user = auth()->user();
+
+        $action->handle($suggestion, $user);
+        unset($this->publicSuggestions, $this->votedSuggestionIds);
+    }
+
+    #[Computed]
+    public function telegramChannel(): ?TenantSupportChannel
+    {
+        return TenantSupportChannel::query()
+            ->where('channel', SupportChannelType::Telegram->value)
+            ->first();
+    }
+
+    #[Computed]
+    public function whatsappChannel(): ?TenantSupportChannel
+    {
+        return TenantSupportChannel::query()
+            ->where('channel', SupportChannelType::WhatsApp->value)
+            ->first();
+    }
+
+    /**
+     * @return Collection<int, SupportSuggestion>
+     */
+    #[Computed]
+    public function publicSuggestions(): Collection
+    {
+        return SupportSuggestion::query()
+            ->whereIn('status', [
+                SupportSuggestionStatus::Approved->value,
+                SupportSuggestionStatus::Planned->value,
+                SupportSuggestionStatus::Shipped->value,
+            ])
+            ->orderByDesc('votes_count')
+            ->latest('id')
+            ->limit(30)
+            ->get();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    #[Computed]
+    public function votedSuggestionIds(): array
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return SupportSuggestionVote::query()
+            ->where('user_id', $user->id)
+            ->pluck('support_suggestion_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    private function hydrateChannels(): void
+    {
+        $tg = $this->telegramChannel();
+
+        if ($tg instanceof TenantSupportChannel) {
+            $this->telegramEnabled = $tg->is_enabled;
+            $this->telegramChatId = (string) ($tg->destination ?? '');
+            $this->telegramNotifyReply = $tg->notify_on_reply;
+            $this->telegramNotifyStatus = $tg->notify_on_status_change;
+            $this->telegramNotifyIncident = $tg->notify_on_incident;
+        }
+
+        $wa = $this->whatsappChannel();
+
+        if ($wa instanceof TenantSupportChannel) {
+            $this->whatsappEnabled = $wa->is_enabled;
+            $this->whatsappPhone = (string) ($wa->destination ?? '');
+            $creds = is_array($wa->credentials_encrypted) ? $wa->credentials_encrypted : [];
+            $this->whatsappPhoneNumberId = (string) ($creds['phone_number_id'] ?? '');
+            $this->whatsappNotifyReply = $wa->notify_on_reply;
+            $this->whatsappNotifyStatus = $wa->notify_on_status_change;
+            $this->whatsappNotifyIncident = $wa->notify_on_incident;
+        }
     }
 
     public function exportHistoryCsv(): StreamedResponse

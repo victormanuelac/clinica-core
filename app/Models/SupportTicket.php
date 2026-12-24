@@ -139,6 +139,14 @@ class SupportTicket extends Model
         return $this->hasMany(SupportTicketAttachment::class)->orderBy('id');
     }
 
+    /**
+     * @return HasMany<SupportSensitiveVerification, $this>
+     */
+    public function sensitiveVerifications(): HasMany
+    {
+        return $this->hasMany(SupportSensitiveVerification::class)->latest('id');
+    }
+
     public function isSlaBreached(): bool
     {
         if ($this->first_responded_at !== null || $this->status->isTerminal()) {

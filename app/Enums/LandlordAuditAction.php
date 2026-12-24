@@ -31,6 +31,13 @@ enum LandlordAuditAction: string
     case SupportTicketUpdate = 'support_ticket_update';
     case SupportAttachmentDownload = 'support_attachment_download';
     case SupportAttachmentPurge = 'support_attachment_purge';
+    case IncidentCreate = 'incident_create';
+    case IncidentUpdate = 'incident_update';
+    case ProactiveTicketCreate = 'proactive_ticket_create';
+    case HelpArticleSave = 'help_article_save';
+    case HelpArticlePromote = 'help_article_promote';
+    case SensitiveRequestCreate = 'sensitive_request_create';
+    case SuggestionModerate = 'suggestion_moderate';
 
     public function label(): string
     {
@@ -60,6 +67,13 @@ enum LandlordAuditAction: string
             self::SupportTicketUpdate => 'Actualización de estado/asignación de ticket',
             self::SupportAttachmentDownload => 'Descarga firmada de adjunto de soporte',
             self::SupportAttachmentPurge => 'Purga automática de adjuntos de soporte',
+            self::IncidentCreate => 'Declaración de incidente o mantenimiento',
+            self::IncidentUpdate => 'Actualización de incidente o mantenimiento',
+            self::ProactiveTicketCreate => 'Creación de ticket proactivo técnico',
+            self::HelpArticleSave => 'Creación/edición de guía de ayuda',
+            self::HelpArticlePromote => 'Promoción de respuesta a borrador de guía',
+            self::SensitiveRequestCreate => 'Solicitud de verificación sensible a AdminIps',
+            self::SuggestionModerate => 'Moderación de sugerencia comunitaria',
         };
     }
 }

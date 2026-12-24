@@ -12,6 +12,7 @@ use App\Models\SupportTicketMessage;
 use App\Models\User;
 use App\Notifications\SupportTicketUpdatedNotification;
 use App\Services\Support\SupportAttachmentService;
+use App\Services\Support\SupportChannelAlertDispatcher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ readonly class ReplySupportTicketAction
     public function __construct(
         private SupportAttachmentService $attachmentService,
         private RecordLandlordAuditLogAction $landlordAuditLog,
+        private SupportChannelAlertDispatcher $channelDispatcher,
     ) {}
 
     public function handle(
@@ -116,6 +118,8 @@ readonly class ReplySupportTicketAction
             if ($requester instanceof User) {
                 $requester->notify(SupportTicketUpdatedNotification::forTicket($ticket, 'Nueva respuesta de soporte'));
             }
+
+            $this->channelDispatcher->notifyTicketEvent($ticket, 'reply', 'Nueva respuesta de soporte');
         }
 
         return $message;

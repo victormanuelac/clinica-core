@@ -90,6 +90,11 @@ class SupportTicketPolicy
         return $user->hasRole(ClinicRole::AdminIps->value);
     }
 
+    public function manageChannels(User $user): bool
+    {
+        return $this->exportHistory($user);
+    }
+
     public function canViewAllTenantTickets(User $user): bool
     {
         return $user->hasAnyRole([

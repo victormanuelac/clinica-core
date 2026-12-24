@@ -1,23 +1,30 @@
 # Handoff de Sesión — `clinica-core`
 
-## 2026-12-24 — Soporte S1 (Cero PHI) + Gobernanza de Ramas + API v1/Webhooks en Fluvia
+## 2026-12-24 — Centro de Soporte S2, S3 y S5 (Cero PHI; S4 Asistente IA `🔭 diferido`)
 
-### Alcance ejecutado
-1. **Gobernanza y Releases (`v0.1.0` / `v0.2.0`):**
-   - Skills versionados en `.ai/skills/`: `code-evaluator`, `docs-sync`, `release-governance` y el nuevo `branch-flow-governance` (flujo `develop` → rama por cambio → PR con `gh pr checks --watch` → staging → `main` con confirmación explícita), enlazados en Antigravity vía `.agents/skills.json`.
-   - Etiquetas Git estampadas: `v0.1.0` (`0bff2d9`) y `v0.2.0` (`44aef82`).
-   - `.github/workflows/tests.yml` actualizado para cubrir `develop` y PRs hacia `develop`/`main`.
-2. **Soporte S1 (Cero PHI) en `clinica-core` (sin commit aún, listo para flujo de rama desde `develop`):**
-   - Migración `2026_12_25_000005_create_support_s1_tables` (`support_tickets`, `support_ticket_messages`, `support_ticket_attachments`) verificada en MySQL 8.4 (`migrate` + `rollback` + `migrate` + `clinica:pilot-readiness 10/10 OK`).
-   - `AssignRequestCorrelationId` (`X-Request-Id`), páginas de error Stark Sand (`403`, `419`, `500`), `PhiRedactionService`, `SupportSlaService`, `SupportAttachmentService` (confirmación anti-PHI, strip EXIF, disco privado `local`, URLs firmadas temporales y purga diaria `clinica:support-purge-attachments`), `SupportTechnicalDiagnosticsService` (Cero PHI, sin impersonación HCE) y `SupportTicketUpdatedNotification` (sin cuerpo).
-   - Páginas Livewire 4 MFC Stark Sand `/soporte` y `/landlord/soporte`, `unslop 0 findings in 94 files`, Vite build OK, PHPStan nivel 7 `0 errors`, Pint `PASS`.
-3. **Contrato API v1 + Webhooks HMAC implementado en `~/proyectos/fluvia`:**
-   - Migración `2026_12_25_000001_add_external_sync_fields_to_sales_invoices_table` (`external_reference`, `idempotency_key` único por tenant) verificada en MariaDB 12.3 (`migrate` + `rollback` + `migrate`).
-   - Endpoints `POST /api/v1/terceros/upsert`, `POST /api/v1/documentos-venta/sincronizar` (idempotente con factura + ítem + cuota CxC) y `GET /api/v1/documentos-venta/{salesInvoice}/estado` protegidos con `auth:sanctum`, permisos y `TenantModule`.
-   - Despachador `ExternalInvoiceWebhookDispatcher` + job `DispatchExternalInvoiceWebhookJob` con firma `HMAC-SHA256(timestamp + "." + rawBody)` en `X-Fluvia-Timestamp`, `X-Fluvia-Signature` y `X-Fluvia-Webhook-Signature`, conectado a `FinanceService::registerSalesInvoiceCollection`, `IssueCreditNoteAction` y `ConfirmSalesReturnAction`.
-   - Suite `tests/Feature/Api/ExternalClinicaSaasApiV1Test.php` + `TenantModuleRoutesTest.php` en verde.
+### Alcance cerrado en `develop` (vía rama `feature/soporte-s2-s3-centro-ayuda`)
+1. **Cierre 100 % S1 (Solicitudes sensibles):**
+   - `support_sensitive_verifications`, `RequestSensitiveSupportVerificationAction`, `VerifySensitiveSupportAction`, `SensitiveSupportVerificationNotification` y `GET /soporte/verificar-solicitud/{token}` (solo `AdminIps`, expira en 30 min, sin PHI).
+2. **Soporte S2 (Incidentes globales, proactividad y NPS):**
+   - `platform_incidents` + `platform_incident_tenants` + `/landlord/incidentes` (incidentes y mantenimientos programados filtrables por módulo).
+   - Banner global Stark Sand `livewire:platform-incident-banner` con botón *«Me afecta también»* (idempotente) + página pública `GET /estado` y `GET /api/status` estrictamente sin PHI ni nombres de clínicas + canal alterno `CLINICA_SUPPORT_EMAIL`.
+   - Monitoreo proactivo automático `clinica:support-proactive-check` (`GenerateProactiveSupportTicketsAction`, deduplicado, fallos Fluvia ERP 24h y rechazos MUV 72h sin PHI), detector de duplicados (`SupportDuplicateDetectionService`, ventana 2h) y encuesta trimestral NPS para `AdminIps` (`support_nps_responses`).
+3. **Soporte S3 (Autoservicio clínico y Onboarding IPS):**
+   - `help_articles` + `HelpArticlesSeeder` (8 guías y micro-capacitaciones clínicas reales) + gestión Landlord `/landlord/ayuda` + promoción desde respuesta de ticket (`PromoteTicketReplyToHelpArticleAction`) con revisión Cero PHI obligatoria antes de publicar.
+   - Drawer contextual `livewire:contextual-help-drawer` (*«Ayuda de esta pantalla»*) filtrado por ruta, rol Spatie y plan SaaS + pestaña Guías y **Checklist de Puesta en Marcha IPS (6 pasos)** (`ClinicOnboardingChecklistService`) en `/soporte`.
+4. **Soporte S5 (Canales Telegram / WhatsApp decididos por `AdminIps` + Sugerencias moderadas):**
+   - `tenant_support_channels`: cada `AdminIps` elige libremente si activa Telegram y/o WhatsApp Business, guarda credenciales cifradas (`#[Hidden]`), prueba el canal y recibe avisos operativos estrictamente **sin cuerpo ni PHI** vía `SendSupportChannelAlertJob` (cola `integrations`, nunca autoriza acciones sensibles por chat).
+   - `support_suggestions` + `support_suggestion_votes`: tablero comunitario anónimo (con `PhiRedactionService`), moderación en `/landlord/sugerencias` y voto atómico (`lockForUpdate`).
+5. **Soporte S4 (`🔭 diferido para fase posterior`):**
+   - Asistente IA RAG sobre `help_articles` (con `PhiRedactionService`, ZDR, cuota por plan SaaS y cero acceso a BD clínica) queda explícitamente documentado como pendiente para después de acumular tickets reales.
 
-### Pendientes abiertos para el siguiente paso
-1. Confirmar inicialización de rama `develop` desde `main` y empaquetar Soporte S1 + `branch-flow-governance` vía PR hacia `develop` (según el nuevo flujo ADR-011).
-2. Confirmar rama/PR en `~/proyectos/fluvia` para los 3 endpoints API v1 y el despachador de webhooks HMAC.
-3. Continuar con Soporte S2 (incidentes globales `platform_incidents` + tickets proactivos) cuando se indique.
+### Métricas reales verificadas
+- **Migraciones:** 43 (S2/S3 y S5 verificadas con `migrate` + `rollback` + `migrate` + `HelpArticlesSeeder` + `clinica:pilot-readiness 10/10 OK` en MySQL 8.4 LTS).
+- **Modelos:** 46 (`27` con `BelongsToTenant` + `19` globales/Landlord/Soporte).
+- **Comandos Artisan:** 10 · **Policies:** 15 · **Páginas MFC:** 31 (`17` clínicas + `14` Landlord).
+- **Compuerta CI local (`bash bin/ci-local.sh`):** Pint `PASS`, PHPStan nivel 7 `0 errors (407 archivos)`, Pest `100% passed`, `unslop 0 findings (100 archivos)`, Vite build OK, Docker audit `30 OK / 0 FAIL`.
+
+### Pendientes abiertos
+1. Promover `develop → main` en `clinica-core` (y/o `fluvia`, ya desplegado en staging `#229`) con CI completo en GitHub previa confirmación explícita del usuario.
+2. Ejecutar prueba E2E en vivo Landlord ↔ `fluvia-test` configurando `CLINICA_SAAS_WEBHOOK_*`.
+3. Construir **Soporte S4 (Asistente IA RAG)** una vez se acumulen preguntas y tickets reales en operación piloto.

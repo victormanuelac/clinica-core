@@ -12,6 +12,12 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
   - Bandeja Landlord `/landlord/soporte` priorizada por SLA, notas internas ocultas al tenant, macros rápidas clínicas y **Diagnóstico Técnico sin PHI** (sin impersonación sobre HCE/pacientes).
   - Adjuntos en disco privado `local` con confirmación obligatoria «Cero PHI», strip EXIF, descarga por `temporarySignedRoute` auditada y comando programado `clinica:support-purge-attachments` (`03:30 COT`).
   - Notificación `SupportTicketUpdatedNotification` en cola estrictamente sin cuerpo ni adjuntos.
+- **Centro de Soporte S2, S3 y S5 (Cero PHI; S4 Asistente IA `🔭 diferido`):**
+  - **S1 cierre:** verificación de solicitudes sensibles vía enlace temporal al correo del `AdminIps` (`support_sensitive_verifications`, `GET /soporte/verificar-solicitud/{token}`).
+  - **S2:** gestión de incidentes y mantenimientos globales (`/landlord/incidentes`, `platform_incidents`), banner clínico con botón «Me afecta también», página pública `/estado` y `GET /api/status` sin PHI, detección de clústeres duplicados (2 h), monitoreo proactivo automático (`clinica:support-proactive-check`) y encuesta trimestral NPS para `AdminIps`.
+  - **S3:** centro de ayuda contextual (`help_articles`, `HelpArticlesSeeder`, `/landlord/ayuda`), drawer «Ayuda de esta pantalla» filtrado por ruta/rol/plan SaaS, botón «Promover respuesta a guía» con validación Cero PHI obligatoria y checklist de puesta en marcha IPS de 6 pasos.
+  - **S5:** canales **Telegram y WhatsApp Business** configurables libremente por el `AdminIps` de cada sede (`tenant_support_channels` con credenciales cifradas, avisos sin cuerpo ni PHI vía `SendSupportChannelAlertJob` en cola `integrations`) y tablero comunitario de sugerencias moderado y anónimo (`/landlord/sugerencias`).
+  - **S4 (`🔭 diferido`):** asistente IA RAG sobre `help_articles` documentado como pendiente para fase posterior tras acumular tickets reales.
 - **Gobernanza de Ramas Git (ADR-011):** skill `.ai/skills/branch-flow-governance/SKILL.md` (rama por cambio desde `develop` → compuerta local + `code-evaluator` → PR a `develop` con `gh pr checks --watch` → staging → `main` solo con confirmación explícita) y actualización de `.github/workflows/tests.yml` para ejecutar CI en `develop` y PRs.
 
 ## [0.2.0] - 2026-12-24

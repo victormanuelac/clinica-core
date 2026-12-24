@@ -27,3 +27,7 @@ Schedule::command('clinica:support-purge-attachments')
     ->dailyAt('03:30')
     ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
     ->withoutOverlapping();
+Schedule::command('clinica:support-proactive-check')
+    ->everyFourHours()
+    ->timezone((string) config('clinica.display_timezone', 'America/Bogota'))
+    ->withoutOverlapping();

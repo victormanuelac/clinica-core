@@ -1,14 +1,54 @@
 <section class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 lg:p-6">
-    <div class="border-b-2 border-stark-dark pb-4">
-        <h1 class="font-display text-2xl font-bold tracking-tight text-stark-dark">
-            Bandeja de soporte Landlord
-        </h1>
-        <p class="mt-1 text-sm text-stark-muted">
-            Cola priorizada por SLA restante, con notas internas aisladas y diagnóstico técnico agregado estrictamente sin PHI.
-        </p>
+    <div class="flex flex-wrap items-start justify-between gap-4 border-b-2 border-stark-dark pb-4">
+        <div>
+            <h1 class="font-display text-2xl font-bold tracking-tight text-stark-dark">
+                Bandeja de soporte Landlord
+            </h1>
+            <p class="mt-1 text-sm text-stark-muted">
+                Cola priorizada por SLA restante, con notas internas aisladas y diagnóstico técnico agregado estrictamente sin PHI.
+            </p>
+        </div>
+
+        @can('create', \App\Models\Tenant::class)
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    wire:click="runProactiveCheck"
+                    class="rounded-[6px] border-2 border-stark-dark bg-stark-surface px-3.5 py-2 text-xs font-semibold text-stark-dark shadow-brutal-sm"
+                >
+                    Detectar tickets proactivos
+                </button>
+                <a
+                    href="{{ route('landlord.incidents.index') }}"
+                    wire:navigate
+                    class="rounded-[6px] border-2 border-stark-dark bg-stark-dark px-3.5 py-2 text-xs font-semibold text-stark-surface shadow-brutal-sm"
+                >
+                    Declarar incidente
+                </a>
+            </div>
+        @endcan
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    @if ($this->duplicateClusters !== [])
+        <div class="flex flex-col gap-2">
+            @foreach ($this->duplicateClusters as $cluster)
+                <div wire:key="dup-cluster-{{ $cluster['category'] }}" class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-2 border-stark-dark bg-stark-warning/20 px-4 py-2.5 text-xs">
+                    <p class="font-display font-bold text-stark-dark">
+                        Posible incidente masivo en {{ $cluster['category_label'] }}: {{ $cluster['ticket_count'] }} tickets abiertos de {{ $cluster['tenant_count'] }} clínicas en las últimas 2 horas.
+                    </p>
+                    <a
+                        href="{{ route('landlord.incidents.index', ['module' => $cluster['category']]) }}"
+                        wire:navigate
+                        class="rounded-xs border-2 border-stark-dark bg-stark-dark px-2.5 py-1 font-semibold text-stark-surface"
+                    >
+                        Crear incidente global
+                    </a>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div class="rounded-[8px] border-2 border-stark-dark bg-stark-surface p-4 shadow-brutal-sm">
             <p class="text-xs font-semibold text-stark-muted">Tickets abiertos</p>
             <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-stark-dark">{{ $this->kpis['open_count'] }}</p>
@@ -29,6 +69,12 @@
             <p class="text-xs font-semibold text-stark-muted">CSAT últimos 30 días</p>
             <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-stark-dark">
                 {{ $this->kpis['csat_avg'] !== null ? number_format($this->kpis['csat_avg'], 1).' / 5.0' : '—' }}
+            </p>
+        </div>
+        <div class="rounded-[8px] border-2 border-stark-dark bg-stark-surface p-4 shadow-brutal-sm">
+            <p class="text-xs font-semibold text-stark-muted">NPS trimestre actual</p>
+            <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-stark-dark">
+                {{ $this->kpis['nps_score'] !== null ? $this->kpis['nps_score'] : '—' }}
             </p>
         </div>
     </div>
@@ -186,6 +232,18 @@
                                 </div>
                                 <p class="mt-2 whitespace-pre-line text-sm text-stark-text">{{ $msg->body }}</p>
 
+                                @if ($msg->is_from_landlord && ! $msg->is_internal_note)
+                                    <div class="mt-2 flex justify-end">
+                                        <button
+                                            type="button"
+                                            wire:click="promoteReplyToGuide({{ $msg->id }})"
+                                            class="rounded-xs border border-stark-dark bg-stark-surface px-2 py-0.5 text-[11px] font-semibold text-stark-dark"
+                                        >
+                                            Promover a guía (borrador)
+                                        </button>
+                                    </div>
+                                @endif
+
                                 @if ($msg->attachments->isNotEmpty())
                                     <div class="mt-2.5 flex flex-wrap gap-2">
                                         @foreach ($msg->attachments as $att)
@@ -207,6 +265,45 @@
                             </article>
                         @endforeach
                     </div>
+
+                    <form wire:submit="requestSensitiveVerification" class="mt-4 rounded-[6px] border-2 border-stark-border bg-stark-surface2 p-3 text-xs">
+                        <p class="font-display font-bold text-stark-dark">Verificación de solicitud sensible (correo AdminIps)</p>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-3">
+                            <select aria-label="Tipo de acción sensible" wire:model="sensitiveActionType" class="rounded-[6px] border-2 border-stark-dark bg-stark-surface px-2 py-1.5 text-xs text-stark-text">
+                                @foreach (\App\Enums\SensitiveSupportActionType::cases() as $sType)
+                                    <option value="{{ $sType->value }}">{{ $sType->label() }}</option>
+                                @endforeach
+                            </select>
+                            <input
+                                type="text"
+                                aria-label="Resumen de solicitud sensible"
+                                wire:model="sensitiveSummary"
+                                placeholder="Resumen del cambio solicitado"
+                                class="rounded-[6px] border-2 border-stark-dark bg-stark-surface px-2.5 py-1.5 text-xs text-stark-text"
+                            />
+                            <button type="submit" class="rounded-[6px] border-2 border-stark-dark bg-stark-dark px-3 py-1.5 font-semibold text-stark-surface">
+                                Enviar confirmación
+                            </button>
+                        </div>
+                        @error('sensitiveSummary') <p class="mt-1 text-xs font-medium text-stark-danger">{{ $message }}</p> @enderror
+
+                        @if ($ticket->sensitiveVerifications->isNotEmpty())
+                            <div class="mt-2 flex flex-col gap-1">
+                                @foreach ($ticket->sensitiveVerifications as $ver)
+                                    <p wire:key="sens-ver-{{ $ver->id }}" class="text-[11px] text-stark-text">
+                                        <strong>{{ $ver->action_type->label() }}:</strong> {{ $ver->summary }} —
+                                        @if ($ver->isVerified())
+                                            <span class="font-bold text-stark-dark">Confirmada por {{ $ver->verifier?->name }}</span>
+                                        @elseif ($ver->isExpired())
+                                            <span class="text-stark-danger">Expirada</span>
+                                        @else
+                                            <span class="text-stark-muted">Pendiente de confirmación</span>
+                                        @endif
+                                    </p>
+                                @endforeach
+                            </div>
+                        @endif
+                    </form>
 
                     <form wire:submit="sendReply" class="mt-5 border-t-2 border-stark-border pt-4">
                         <div class="mb-2 flex flex-wrap items-center gap-1.5">

@@ -113,6 +113,12 @@
 
             <flux:spacer />
 
+            @if (app(\App\Support\Tenancy\TenantContext::class)->check())
+                <div class="mb-2">
+                    <livewire:contextual-help-drawer />
+                </div>
+            @endif
+
             <div class="mx-2 mb-3 rounded-[6px] border-2 border-stark-dark bg-stark-surface2 p-3 text-xs text-stark-text shadow-brutal-sm">
                 <p class="font-display font-bold text-stark-dark">Res. 948 / 2026</p>
                 <p class="mt-0.5 text-stark-muted">Plazo radicación MUV: <span class="font-mono font-semibold tabular-nums text-stark-text">22 días hábiles</span></p>
@@ -175,6 +181,10 @@
                 </flux:menu>
             </flux:dropdown>
         </flux:header>
+
+        @if (app(\App\Support\Tenancy\TenantContext::class)->check())
+            <livewire:platform-incident-banner />
+        @endif
 
         {{ $slot }}
 
