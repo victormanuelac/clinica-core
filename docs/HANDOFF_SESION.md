@@ -1,31 +1,30 @@
 # Handoff de Sesión — `clinica-core`
 
-## 2026-12-24 — Panel Landlord SaaS (Fases 1–6) + Gobernanza de Agentes
+## 2026-12-24 — Centro de Soporte S2, S3 y S5 (Cero PHI; S4 Asistente IA `🔭 diferido`)
 
-### Alcance cerrado
-- **Panel Landlord SaaS (Fases 1 a 6)** construido, verificado y confirmado en commit `6a6aca0` sobre `main` (`110 files changed, 10,419 insertions, 27 deletions` respecto a `0bff2d9`):
-  - **Fases 1–3:** Migraciones de planes SaaS, suscripciones y auditoría inmutable (`landlord_audit_logs` con triggers SQL), enums, modelos, `SaasPlansSeeder`, `ResolveTenantContext` (`tenant:central` + `423 Locked`), `EnsureLandlordUser`, `EnsureLandlordTwoFactorConfirmed`, `TenantPolicy`, `SaasPlanPolicy`, CLI `clinica:create-landlord-admin`, layout Landlord Stark Sand y páginas MFC (`/landlord`, `/landlord/planes`, `/landlord/tenants/*`).
-  - **Fase 4:** Facturación SaaS automatizada con Fluvia (`saas_invoices`, `landlord_billing_connections`, `landlord_billing_sync_logs`), cliente HTTP/Null, webhook `POST /api/webhooks/fluvia-saas` (HMAC-SHA256 dual header + anti-replay `<= 300 s` + idempotencia `event_id`), ciclo diario `clinica:saas-billing-cycle`, conciliación `clinica:saas-reconcile-fluvia` y vista `/landlord/facturacion`. *(Parcial del lado externo: falta construir los 3 endpoints `/api/v1/*` y el emisor de webhooks en `~/proyectos/fluvia` según `docs/06_integracion_clinicas_fluvia.md` § 7).*
-  - **Fase 5:** Enforcement de cuotas (`TenantQuotaService`) en usuarios/profesionales/consultorios, middleware `feature` (`EnsureTenantFeatureEnabled`) en RIPS, especialistas visitantes y Google Calendar, y banner `PastDue` solo para `AdminIps`.
-  - **Fase 6:** Catálogos globales (`/landlord/catalogos`), salud operativa agregada Cero PHI (`/landlord/salud`), auditoría inmutable + CSV sin PHI (`/landlord/auditoria`) y documentación actualizada.
-- **Gobernanza de Agentes:** creados `.ai/skills/{code-evaluator,docs-sync,release-governance}/SKILL.md` (versionados en Git y descubiertos vía `.agents/skills.json`), `CHANGELOG.md` y este `docs/HANDOFF_SESION.md`.
+### Alcance cerrado en `develop` (vía rama `feature/soporte-s2-s3-centro-ayuda`)
+1. **Cierre 100 % S1 (Solicitudes sensibles):**
+   - `support_sensitive_verifications`, `RequestSensitiveSupportVerificationAction`, `VerifySensitiveSupportAction`, `SensitiveSupportVerificationNotification` y `GET /soporte/verificar-solicitud/{token}` (solo `AdminIps`, expira en 30 min, sin PHI).
+2. **Soporte S2 (Incidentes globales, proactividad y NPS):**
+   - `platform_incidents` + `platform_incident_tenants` + `/landlord/incidentes` (incidentes y mantenimientos programados filtrables por módulo).
+   - Banner global Stark Sand `livewire:platform-incident-banner` con botón *«Me afecta también»* (idempotente) + página pública `GET /estado` y `GET /api/status` estrictamente sin PHI ni nombres de clínicas + canal alterno `CLINICA_SUPPORT_EMAIL`.
+   - Monitoreo proactivo automático `clinica:support-proactive-check` (`GenerateProactiveSupportTicketsAction`, deduplicado, fallos Fluvia ERP 24h y rechazos MUV 72h sin PHI), detector de duplicados (`SupportDuplicateDetectionService`, ventana 2h) y encuesta trimestral NPS para `AdminIps` (`support_nps_responses`).
+3. **Soporte S3 (Autoservicio clínico y Onboarding IPS):**
+   - `help_articles` + `HelpArticlesSeeder` (8 guías y micro-capacitaciones clínicas reales) + gestión Landlord `/landlord/ayuda` + promoción desde respuesta de ticket (`PromoteTicketReplyToHelpArticleAction`) con revisión Cero PHI obligatoria antes de publicar.
+   - Drawer contextual `livewire:contextual-help-drawer` (*«Ayuda de esta pantalla»*) filtrado por ruta, rol Spatie y plan SaaS + pestaña Guías y **Checklist de Puesta en Marcha IPS (6 pasos)** (`ClinicOnboardingChecklistService`) en `/soporte`.
+4. **Soporte S5 (Canales Telegram / WhatsApp decididos por `AdminIps` + Sugerencias moderadas):**
+   - `tenant_support_channels`: cada `AdminIps` elige libremente si activa Telegram y/o WhatsApp Business, guarda credenciales cifradas (`#[Hidden]`), prueba el canal y recibe avisos operativos estrictamente **sin cuerpo ni PHI** vía `SendSupportChannelAlertJob` (cola `integrations`, nunca autoriza acciones sensibles por chat).
+   - `support_suggestions` + `support_suggestion_votes`: tablero comunitario anónimo (con `PhiRedactionService`), moderación en `/landlord/sugerencias` y voto atómico (`lockForUpdate`).
+5. **Soporte S4 (`🔭 diferido para fase posterior`):**
+   - Asistente IA RAG sobre `help_articles` (con `PhiRedactionService`, ZDR, cuota por plan SaaS y cero acceso a BD clínica) queda explícitamente documentado como pendiente para después de acumular tickets reales.
 
 ### Métricas reales verificadas
-- **Migraciones:** 40 en `database/migrations/` (validadas en MySQL 8.4 LTS con `migrate:fresh --seed`, `migrate:rollback --step=4` y `clinica:pilot-readiness` `10/10 OK`).
-- **Modelos:** 35 (`23` con `BelongsToTenant` + `12` globales/Landlord).
-- **Policies:** 14 (`12` clínicas + `2` Landlord).
-- **Comandos Artisan:** 8.
-- **Páginas MFC Livewire 4:** 26 (`16` clínicas + `10` Landlord).
-- **Pruebas Pest:** `161 passed (1,338 assertions)` en 50 archivos de prueba.
-- **Análisis estático y formato:** Larastan/PHPStan nivel 7 `0 errors`, Laravel Pint `--test` `PASS`, `unslop` `0 findings`, auditoría Docker `30 OK / 0 FAIL`.
+- **Migraciones:** 43 (S2/S3 y S5 verificadas con `migrate` + `rollback` + `migrate` + `HelpArticlesSeeder` + `clinica:pilot-readiness 10/10 OK` en MySQL 8.4 LTS).
+- **Modelos:** 46 (`27` con `BelongsToTenant` + `19` globales/Landlord/Soporte).
+- **Comandos Artisan:** 10 · **Policies:** 15 · **Páginas MFC:** 31 (`17` clínicas + `14` Landlord).
+- **Compuerta CI local (`bash bin/ci-local.sh`):** Pint `PASS`, PHPStan nivel 7 `0 errors (407 archivos)`, Pest `100% passed`, `unslop 0 findings (100 archivos)`, Vite build OK, Docker audit `30 OK / 0 FAIL`.
 
-### Decisiones tomadas
-1. Separación estricta entre Fluvia clínico de cada IPS (`erp_connections`) y Fluvia SaaS del Operador (`landlord_billing_connections`).
-2. Regla **Cero PHI** en todo `/landlord/*` y futuro Soporte S1 (sin impersonación sobre HCE/pacientes).
-3. `RecordSaasInvoicePaymentAction` solo reactiva automáticamente clínicas con `suspended_by_billing = true`; nunca anula suspensiones administrativas manuales.
-4. Sincronización de skills sin duplicación vía `.agents/skills.json` → `.ai/skills`.
-
-### Pendientes abiertos para la próxima sesión
-1. Confirmar commit en `main` del Panel Landlord SaaS + Gobernanza de Agentes y estampar tag `v0.2.0` (con `v0.1.0` opcional en `0bff2d9`).
-2. Implementar **Soporte S1 (Cero PHI)** sobre el Landlord y el portal de clínica.
-3. Implementar en `~/proyectos/fluvia` los 3 endpoints `/api/v1/*` y el dispatcher de webhooks HMAC definidos en `docs/06_integracion_clinicas_fluvia.md` § 7.
+### Pendientes abiertos
+1. Promover `develop → main` en `clinica-core` (y/o `fluvia`, ya desplegado en staging `#229`) con CI completo en GitHub previa confirmación explícita del usuario.
+2. Ejecutar prueba E2E en vivo Landlord ↔ `fluvia-test` configurando `CLINICA_SAAS_WEBHOOK_*`.
+3. Construir **Soporte S4 (Asistente IA RAG)** una vez se acumulen preguntas y tickets reales en operación piloto.

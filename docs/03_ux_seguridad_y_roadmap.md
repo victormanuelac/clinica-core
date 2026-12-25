@@ -48,6 +48,13 @@ La evolución está escalonada para salir a piloto rápido con consultorios e IP
 | **Fase 4: Escala, IHCE/RDA e IA Asistida (Res. 1644/2026)** | Meses 7 – 9 | Validación masiva por lotes mensuales RIPS, envío nativo de **RDA (HL7 FHIR R4 / Código VIDA)** a la IHCE, **Autocodificador CIE/CUPS + Pre-auditor IA**, **Escriba Clínico Ambiental** (con salvaguardas Art. 23 Res. 1644), Telemedicina embebida WebRTC y modo PWA resiliente ante cortes de internet. | Diferenciación comercial total frente a software legado y cumplimiento integral 2026+. |
 | **Fase 5: Expansión a Módulo de Urgencias** | Mes 10+ | Activación de `encounter_type = emergency`, Triage estructurado (niveles I–V), tablero de camillas/observación, notas de enfermería/evolución horaria y activación de los nodos JSON RIPS `urgencias` y `hospitalizacion`. | Crecimiento hacia IPS de mediana complejidad sin migrar de plataforma ni rehacer la base de datos. |
 
+### Estado del Centro de Soporte Clínico (Cero PHI)
+- **S1 (`✅ construida`):** Correlación `X-Request-Id`, páginas de error `403`/`419`/`500`, tickets `SUP-YYYY-00001` con SLA, adjuntos privados con confirmación Cero PHI + purga automática, notas internas Landlord, diagnóstico técnico sin PHI (sin impersonación HCE), correos sin cuerpo, verificación de solicitudes sensibles a `AdminIps` y CSAT redactado.
+- **S2 (`✅ construida`):** Incidentes y mantenimientos globales (`/landlord/incidentes`), banner clínico con *«Me afecta también»*, página pública `/estado` y `/api/status` sin PHI, tickets proactivos automáticos (`clinica:support-proactive-check`), detector de duplicados (ventana 2 h) y encuesta trimestral NPS.
+- **S3 (`✅ construida`):** Guías contextuales y micro-capacitaciones filtradas por ruta, rol y plan (`/landlord/ayuda` + drawer *«Ayuda de esta pantalla»*), botón *«Promover respuesta a guía»* con revisión Cero PHI obligatoria y checklist de puesta en marcha IPS de 6 pasos.
+- **S4 (`🔭 diferido para fase posterior`):** Asistente IA RAG sobre `help_articles` (con `PhiRedactionService`, ZDR, cuota mensual por plan SaaS y cero acceso a BD clínica) — se activará tras acumular preguntas y tickets reales de clientes piloto.
+- **S5 (`✅ construida`):** Canales externos **Telegram y WhatsApp Business** configurables a decisión del `AdminIps` de cada clínica (credenciales cifradas, avisos sin cuerpo ni PHI vía cola `integrations`, sin autorización de acciones sensibles por chat) y tablero comunitario de sugerencias moderado y anónimo (`/landlord/sugerencias`).
+
 ---
 
 ## 4. Indicadores de Éxito (KPIs de Producto)

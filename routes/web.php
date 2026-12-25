@@ -5,12 +5,18 @@ declare(strict_types=1);
 use App\Http\Controllers\Clinical\ClinicalDocumentController;
 use App\Http\Controllers\Integrations\GoogleCalendarOAuthController;
 use App\Http\Controllers\Rips\RipsPackageController;
+use App\Http\Controllers\Support\PlatformStatusController;
+use App\Http\Controllers\Support\SensitiveSupportVerificationController;
+use App\Http\Controllers\Support\SupportAttachmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
 Route::get('verificar/{token}', [ClinicalDocumentController::class, 'verify'])
     ->name('clinical-documents.verify');
+
+Route::get('estado', [PlatformStatusController::class, 'show'])
+    ->name('status.index');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::view('dashboard', 'dashboard')->name('dashboard');
@@ -43,6 +49,11 @@ Route::middleware(['auth', 'verified', 'tenant:required'])->group(function (): v
         ->middleware('feature:rips_muv')
         ->name('rips.package.download');
     Route::livewire('auditoria', 'pages::audit.index')->name('audit.index');
+    Route::livewire('soporte', 'pages::support.index')->name('support.index');
+    Route::get('soporte/adjuntos/{attachment}', [SupportAttachmentController::class, 'downloadTenant'])
+        ->name('support.attachments.download');
+    Route::get('soporte/verificar-solicitud/{token}', SensitiveSupportVerificationController::class)
+        ->name('support.sensitive.verify');
 
     Route::get('integraciones/google-calendar/conectar', [GoogleCalendarOAuthController::class, 'redirect'])
         ->middleware('feature:google_calendar')

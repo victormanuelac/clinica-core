@@ -99,6 +99,10 @@
                                 Auditoría clínica
                             </flux:sidebar.item>
                         @endcan
+
+                        <flux:sidebar.item icon="lifebuoy" :href="route('support.index')" :current="request()->routeIs('support.*')" wire:navigate>
+                            Ayuda y soporte
+                        </flux:sidebar.item>
                     @endif
 
                     <flux:sidebar.item icon="cog-6-tooth" :href="route('profile.edit')" :current="request()->routeIs('profile.edit', 'security.edit', 'appearance.edit')" wire:navigate>
@@ -108,6 +112,12 @@
             </flux:sidebar.nav>
 
             <flux:spacer />
+
+            @if (app(\App\Support\Tenancy\TenantContext::class)->check())
+                <div class="mb-2">
+                    <livewire:contextual-help-drawer />
+                </div>
+            @endif
 
             <div class="mx-2 mb-3 rounded-[6px] border-2 border-stark-dark bg-stark-surface2 p-3 text-xs text-stark-text shadow-brutal-sm">
                 <p class="font-display font-bold text-stark-dark">Res. 948 / 2026</p>
@@ -171,6 +181,10 @@
                 </flux:menu>
             </flux:dropdown>
         </flux:header>
+
+        @if (app(\App\Support\Tenancy\TenantContext::class)->check())
+            <livewire:platform-incident-banner />
+        @endif
 
         {{ $slot }}
 

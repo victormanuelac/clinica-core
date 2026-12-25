@@ -47,34 +47,30 @@ app/
 │   ├── Patients/          # Registro y edición de pacientes cifrados (Ley 1581)
 │   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas RS y paquete ZIP
 │   ├── Specialists/       # Jornadas visitantes recurrentes y liquidación de honorarios CxP
+│   ├── Support/           # Soporte S1+S2+S3+S5 (tickets, incidentes, proactivos, sensibles, NPS, guías, canales Telegram/WhatsApp y sugerencias)
 │   └── Tenancy/           # Aprovisionamiento multi-tenant
-├── Console/Commands/      # 8 comandos: clinica:create-tenant, create-superadmin, create-landlord-admin,
+├── Console/Commands/      # 10 comandos: clinica:create-tenant, create-superadmin, create-landlord-admin,
 │                          # import-catalogs, check-rips-deadlines, pilot-readiness,
-│                          # saas-billing-cycle, saas-reconcile-fluvia
+│                          # saas-billing-cycle, saas-reconcile-fluvia, support-purge-attachments, support-proactive-check
 ├── Contracts/             # Interfaces de integraciones externas (clínicas y Landlord/FluviaSaaS) y renderizador PDF
 ├── Data/                  # DTOs readonly tipados entre capas (cero PHI hacia externos)
 ├── Enums/                 # Estados clínicos/cita/MUV/roles/auditoría + enums SaaS (TenantStatus, LandlordRole, SaasInvoiceStatus, etc.)
 ├── Http/
-│   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, webhooks Fluvia ERP y Fluvia SaaS
-│   └── Middleware/        # ResolveTenantContext, EnforceClinicalSessionIdleTimeout, SecurityHeaders,
-│                          # EnsureLandlordUser, EnsureLandlordTwoFactorConfirmed, EnsureTenantFeatureEnabled
-├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos + Jobs/Landlord/ de facturación SaaS)
+│   ├── Controllers/       # Salidas PDF/QR, paquete ZIP RIPS, OAuth2 Google, adjuntos firmados Soporte S1, webhooks Fluvia ERP y Fluvia SaaS
+│   └── Middleware/        # AssignRequestCorrelationId (X-Request-Id), ResolveTenantContext, EnforceClinicalSessionIdleTimeout,
+│                          # SecurityHeaders, EnsureLandlordUser, EnsureLandlordTwoFactorConfirmed, EnsureTenantFeatureEnabled
+├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos, Landlord SaaS y alertas Support S5)
 ├── Livewire/Concerns/     # Traits compartidos de módulos MFC (HasUnifiedProfessionalsModule)
-├── Models/                # 35 modelos (23 con BelongsToTenant + 12 globales/Landlord: Tenant, User, SaasPlan,
-│                          # TenantSubscription, SaasInvoice, LandlordAuditLog, LandlordBillingConnection,
-│                          # LandlordBillingSyncLog, DiagnosisCode, CupsProcedure, MedicationCode, etc.)
-├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI
-├── Policies/              # 14 Policies (12 multi-tenant clínicas + 2 Landlord: TenantPolicy, SaasPlanPolicy)
-├── Services/              # Servicios clínicos (Agenda, PDF, RIPS/MUV, Fluvia/Google) + Services/Landlord/ y Services/Tenancy/
+├── Models/                # 46 modelos (27 con BelongsToTenant + 19 globales/Landlord/Soporte)
+├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI + Soporte sin cuerpo + verificación sensible AdminIps
+├── Policies/              # 15 Policies (13 multi-tenant clínicas/soporte + 2 Landlord: TenantPolicy, SaasPlanPolicy)
+├── Services/              # Servicios clínicos (Agenda, PDF, RIPS/MUV, Fluvia/Google) + Services/Landlord/, Services/Tenancy/, Services/Support/
 └── Support/               # Logging JSON anti-PHI, calendario Emiliani, QR, parser cédula, signos vitales
 
-resources/views/pages/     # 26 páginas Livewire 4 MFC (16 clínicas: agenda, agenda/general, agenda/ajustes,
-                           # consultorios, medicos, especialistas, usuarios, hce, hce/overview, hce/show,
-                           # pacientes, contratos, catalogos, rips, auditoria, settings;
-                           # 10 Landlord en pages/landlord/: dashboard, planes, billing, catalogs, health,
-                           # audit, tenants/{index,create,show,edit})
-.ai/skills/                # 6 skills versionados (code-evaluator, docs-sync, release-governance,
-                           # stark-sand-ui, unslop, docker-security-audit) descubiertos vía .agents/skills.json
+resources/views/pages/     # 31 páginas Livewire 4 MFC (17 clínicas incluyendo /soporte;
+                           # 14 Landlord en pages/landlord/ incluyendo /landlord/soporte, /incidentes, /ayuda, /sugerencias)
+.ai/skills/                # 7 skills versionados (branch-flow-governance, code-evaluator, docs-sync,
+                           # release-governance, stark-sand-ui, unslop, docker-security-audit) vía .agents/skills.json
 tests/Feature/ArchTest.php # Pruebas de arquitectura Pest (strict_types, readonly Actions, Models, Enums)
 ```
 

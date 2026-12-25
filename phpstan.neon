@@ -25,16 +25,23 @@ parameters:
         - resources/views/pages/hce/⚡show/show.php
         - resources/views/pages/rips/⚡index/index.php
         - resources/views/pages/audit/⚡index/index.php
+        - resources/views/pages/support/⚡index/index.php
         - resources/views/pages/landlord/⚡dashboard/dashboard.php
         - resources/views/pages/landlord/planes/⚡index/index.php
         - resources/views/pages/landlord/billing/⚡index/index.php
         - resources/views/pages/landlord/catalogs/⚡index/index.php
         - resources/views/pages/landlord/health/⚡index/index.php
+        - resources/views/pages/landlord/support/⚡index/index.php
+        - resources/views/pages/landlord/incidents/⚡index/index.php
+        - resources/views/pages/landlord/help/⚡index/index.php
+        - resources/views/pages/landlord/suggestions/⚡index/index.php
         - resources/views/pages/landlord/audit/⚡index/index.php
         - resources/views/pages/landlord/tenants/⚡index/index.php
         - resources/views/pages/landlord/tenants/⚡create/create.php
         - resources/views/pages/landlord/tenants/⚡show/show.php
         - resources/views/pages/landlord/tenants/⚡edit/edit.php
         - resources/views/components/⚡command-palette/command-palette.php
+        - resources/views/components/⚡platform-incident-banner/platform-incident-banner.php
+        - resources/views/components/⚡contextual-help-drawer/contextual-help-drawer.php
 
     level: 7
