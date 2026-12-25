@@ -4,20 +4,22 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Added
-- Migración aditiva `2026_12_25_100001_add_clinical_immutability_triggers_and_rips_fields` con triggers SQL `BEFORE UPDATE`/`BEFORE DELETE` en `clinical_diagnoses` y `clinical_procedures` de atenciones cerradas, documento de identificación en `professionals` y `expires_at` en `clinical_document_tokens`.
-- Controles en UI HCE (`/hce/{encounter}`): selector de rol y tipo de confirmación por diagnóstico, edición de cantidad y valor unitario en procedimientos CUPS, buscador de catálogo CUM/IUM/DCI en fórmulas médicas, pre-generación automática del borrador JSON RIPS al cerrar HCE (`HU-09`) y PDF `Resumen HCE` completo (signos vitales/IMC, CUPS, fórmulas, órdenes y consentimientos firmados).
+- Migración aditiva `2026_12_25_100001_add_clinical_immutability_triggers_and_rips_fields` con triggers SQL `BEFORE UPDATE`/`BEFORE DELETE` en `clinical_diagnoses` y `clinical_procedures` de atenciones cerradas, documento de identificación en `professionals` y `expires_at` (con TTL opcional `CLINICA_DOCUMENT_TOKEN_TTL_DAYS`) en `clinical_document_tokens`.
+- Controles en UI HCE (`/hce/{encounter}`): selector de rol y tipo de confirmación por diagnóstico, edición de cantidad y valor unitario en procedimientos CUPS, buscador de catálogo CUM/IUM/DCI en fórmulas médicas, pre-generación automática del borrador JSON RIPS al cerrar HCE gateada por `rips_muv` (`HU-09`) y PDF `Resumen HCE` completo (signos vitales/IMC, CUPS, fórmulas, órdenes y consentimientos firmados).
 - Reglas FEV-RIPS 2026 `RVC019` (procedimientos CUPS) y `RVC025` (consistencia sexo biológico/edad vs. diagnóstico), serialización de `otrosServicios` (grupo `04`), código CUM/IUM en medicamentos, documento real del profesional y enrutado completo en `HttpMuvClient` modo Docker SISPRO (`CargarNotaAjuste`, `CargarNC`, `CargarND`).
-- Soporte CLI `medication` en `clinica:import-catalogs`, modo `existing_email` multi-clínica y estado `borrador`/botón `Cancelar` de jornadas en `/medicos`, buscador reactivo de pacientes en `/agenda` y reconciliación de abonos parciales en `ReconcileFluviaSaasInvoicesAction`.
+- Soporte CLI `medication` en `clinica:import-catalogs`, modo `existing_email` multi-clínica blindado (bloquea cuentas Landlord, exige perfil `VisitingSpecialist` activo y gatea por `visiting_specialists`), estado `borrador`/botón `Cancelar` de jornadas en `/medicos`, buscador reactivo de pacientes en `/agenda` y reconciliación de abonos parciales en `ReconcileFluviaSaasInvoicesAction`.
 
 ### Fixed
 - Corregido bug SQL (`calendar_syncs.status` inexistente → `sync_enabled`) en `SupportTechnicalDiagnosticsService` y `ClinicOnboardingChecklistService`.
 - Corregido `docker/scripts/deploy-prod.sh` para construir y levantar también el servicio `scheduler` en producción.
-- Bloqueado bypass del feature flag `visiting_specialists` en `/medicos` (`tab=jornadas`) y gateado Google Calendar en `/agenda`.
+- Bloqueado bypass del feature flag `visiting_specialists` en `/medicos` (`tab=jornadas`, acciones y `existing_email`) y gateado Google Calendar en `/agenda`.
 - Cerrada fuga multi-tenant en `/catalogos`: los catálogos normativos globales quedan en solo consulta para sedes clínicas (administración exclusiva en `/landlord/catalogos` y CLI).
-- Corregido conteo por fecha en cupos de jornadas visitantes recurrentes, validaciones de recurrencia/horario/cupo y `freeBusy` de Google Calendar en `RescheduleAppointmentAction`, y enforcement de cuotas SaaS al reactivar médicos o consultorios.
+- Corregido conteo por fecha en cupos de jornadas visitantes recurrentes, validaciones de recurrencia/horario/cupo y `freeBusy` de Google Calendar (fuera de `DB::transaction()`) en `RescheduleAppointmentAction`, y enforcement de cuotas SaaS al reactivar médicos o consultorios.
 - Activado `MATCH ... AGAINST` `FULLTEXT` en MySQL para `DiagnosisCode::search` y `CupsProcedure::search`, `throttle` en `/api/webhooks/fluvia/{tenantSubdomain}` y `/verificar/{token}`, `Cache-Control: no-store` en `/soporte*` e `/integraciones/*`, firma HMAC estricta con timestamp en `ProcessFluviaSaasWebhookAction`, orígenes WebAuthn dinámicos por subdominio verificado en `ResolveTenantContext` y preservación de puerto en URLs de soporte (`Tenant::portalUrl()`).
-- Sincronizados `docs/01`–`docs/10`, `CHANGELOG.md` y `.env.{dev,test,prod}.example` contra el código real.
+- Sincronizados `docs/01`–`docs/10`, `CHANGELOG.md`, `docs/HANDOFF_SESION.md` y `.env.{dev,test,prod}.example` contra el código real.
 
 ## [0.3.0] - 2026-12-24
 
