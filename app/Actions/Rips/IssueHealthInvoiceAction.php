@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 readonly class IssueHealthInvoiceAction
@@ -55,6 +56,18 @@ readonly class IssueHealthInvoiceAction
                 return $existing;
             }
 
+            if (! $lockedEncounter->isClosed()) {
+                throw ValidationException::withMessages([
+                    'encounter_id' => 'La atención debe estar firmada y cerrada antes de emitir la factura electrónica.',
+                ]);
+            }
+
+            if ($lockedEncounter->isReportedWithoutInvoice()) {
+                throw ValidationException::withMessages([
+                    'encounter_id' => 'Esta atención ya fue reportada al MUV como RIPS sin factura; facturarla duplicaría el reporte.',
+                ]);
+            }
+
             $prefix = strtoupper((string) config('services.dian.invoice_prefix', 'CLIN'));
             $latest = HealthInvoice::query()
                 ->where('invoice_number', 'like', $prefix.'%')
@@ -73,13 +86,17 @@ readonly class IssueHealthInvoiceAction
             $proceduresTotal = (float) $lockedEncounter->procedures->sum(
                 static fn ($proc): float => (float) ($proc->unit_value ?? 0) * $proc->quantity,
             );
-            $subtotal = $overrideSubtotal !== null
-                ? max(0.0, $overrideSubtotal)
-                : ($proceduresTotal > 0 ? $proceduresTotal : 85000.0);
+            $subtotal = $overrideSubtotal ?? $proceduresTotal;
+
+            if ($subtotal <= 0.0) {
+                throw ValidationException::withMessages([
+                    'invoice_subtotal' => 'La atención no tiene tarifa registrada. Indique el valor a facturar o use el escenario RIPS sin factura.',
+                ]);
+            }
 
             $appointment = $lockedEncounter->appointment;
             $copay = $appointment !== null ? (float) $appointment->copay_amount : 0.0;
-            $total = max(0.0, $subtotal);
+            $total = $subtotal;
 
             $timezone = $tenant->timezone !== '' ? $tenant->timezone : (string) config('clinica.display_timezone', 'America/Bogota');
             $issuedAt = now()->utc();
@@ -126,6 +143,8 @@ readonly class IssueHealthInvoiceAction
                     'invoice_number' => $invoice->invoice_number,
                     'dian_status' => $invoice->dian_status->value,
                     'cufe' => $invoice->cufe,
+                    'subtotal_amount' => $invoice->subtotal_amount,
+                    'subtotal_overridden' => $overrideSubtotal !== null,
                     'due_radication_date' => $dueDate->toDateString(),
                 ],
                 tenantId: $tenant->id,

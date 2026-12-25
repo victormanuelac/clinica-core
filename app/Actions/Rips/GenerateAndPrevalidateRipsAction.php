@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 readonly class GenerateAndPrevalidateRipsAction
@@ -62,6 +63,25 @@ readonly class GenerateAndPrevalidateRipsAction
                 ->with(['patient', 'professional.user', 'payerContract', 'evolution', 'diagnoses', 'procedures', 'appointment'])
                 ->lockForUpdate()
                 ->findOrFail($encounter->id);
+
+            if ($operationType === RipsOperationType::FevRips) {
+                if ($lockedEncounter->isReportedWithoutInvoice()) {
+                    throw ValidationException::withMessages([
+                        'encounter_id' => 'Esta atención ya fue reportada al MUV como RIPS sin factura; no puede reportarse también con FEV.',
+                    ]);
+                }
+
+                // El borrador automático sin factura (HU-09) deja de aplicar cuando la atención se factura.
+                RipsTransmission::query()
+                    ->where('encounter_id', $lockedEncounter->id)
+                    ->where('operation_type', RipsOperationType::RipsSinFactura->value)
+                    ->whereIn('muv_status', [
+                        MuvStatus::Pending->value,
+                        MuvStatus::Prevalidated->value,
+                        MuvStatus::Rejected->value,
+                    ])
+                    ->update(['muv_status' => MuvStatus::Superseded->value]);
+            }
 
             $payload = $this->serializer->serialize(
                 tenant: $tenant,

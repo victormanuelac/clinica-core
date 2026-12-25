@@ -11,12 +11,14 @@ use App\Enums\MuvStatus;
 use App\Enums\RipsOperationType;
 use App\Enums\ValidationSeverity;
 use App\Jobs\Rips\SubmitRipsToMuvJob;
+use App\Models\ClinicalEncounter;
 use App\Models\RipsTransmission;
 use App\Models\RipsValidationError;
 use App\Models\User;
 use App\Services\Rips\MuvErrorTranslator;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 readonly class QueueRipsForMuvAction
@@ -36,6 +38,11 @@ readonly class QueueRipsForMuvAction
         }
 
         $queued = DB::transaction(function () use ($tenant, $transmission, $actor): RipsTransmission {
+            // Mismo orden de bloqueo que la generación (atención → transmisión) para evitar interbloqueos.
+            $encounter = $transmission->encounter_id !== null
+                ? ClinicalEncounter::query()->lockForUpdate()->find($transmission->encounter_id)
+                : null;
+
             $locked = RipsTransmission::query()
                 ->with(['healthInvoice'])
                 ->lockForUpdate()
@@ -43,6 +50,10 @@ readonly class QueueRipsForMuvAction
 
             if ($locked->muv_status === MuvStatus::Validated) {
                 return $locked;
+            }
+
+            if ($encounter instanceof ClinicalEncounter) {
+                $this->assertSingleReport($locked, $encounter);
             }
 
             if ($locked->json_storage_path === null) {
@@ -100,5 +111,26 @@ readonly class QueueRipsForMuvAction
         }
 
         return $queued->refresh()->load(['validationErrors', 'healthInvoice', 'encounter']);
+    }
+
+    /**
+     * Una atención se reporta al Ministerio con factura o sin factura, nunca por ambas vías.
+     */
+    private function assertSingleReport(RipsTransmission $transmission, ClinicalEncounter $encounter): void
+    {
+        if (
+            $transmission->operation_type === RipsOperationType::RipsSinFactura
+            && ($transmission->muv_status === MuvStatus::Superseded || $encounter->hasAcceptedHealthInvoice())
+        ) {
+            throw ValidationException::withMessages([
+                'encounter_id' => 'La atención ya tiene factura electrónica; envíe la transmisión FEV + RIPS en lugar del RIPS sin factura.',
+            ]);
+        }
+
+        if ($transmission->operation_type === RipsOperationType::FevRips && $encounter->isReportedWithoutInvoice()) {
+            throw ValidationException::withMessages([
+                'encounter_id' => 'Esta atención ya fue reportada al MUV como RIPS sin factura; no puede reportarse también con FEV.',
+            ]);
+        }
     }
 }

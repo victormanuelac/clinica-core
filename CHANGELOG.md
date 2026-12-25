@@ -4,6 +4,16 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+### Changed
+- `/rips`: el envío masivo valida solo transmisiones con factura; los RIPS sin factura se envían uno a uno. El selector de atenciones muestra únicamente las cerradas y admite un valor manual cuando los procedimientos no tienen tarifa.
+- Nuevo estado `superseded` («Reemplazado por FEV») en `MuvStatus` para los borradores RIPS sin factura de una atención que luego se factura.
+
+### Fixed
+- Eliminado el valor por defecto de $85.000 al emitir FEV: sin tarifa ni valor manual mayor que cero, la factura no se emite. Tampoco se factura una atención abierta.
+- Una atención ya no puede reportarse al MUV dos veces (con factura y sin factura).
+- Solo el profesional responsable puede editar y firmar una atención; los demás usuarios con acceso la ven en solo lectura.
+- Los abonos parciales de facturas SaaS se registran como acumulado de Fluvia, sin sumarse de nuevo a lo ya pagado.
+
 ## [0.3.1] - 2026-12-24
 
 ### Added

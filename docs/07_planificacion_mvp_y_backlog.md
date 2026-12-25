@@ -50,7 +50,7 @@
   *Criterios de aceptación:* Autoguardado periódico en borrador; banner rojo persistente de alergias; cálculo automático de IMC; selección de CIE-10/CIE-11, CUPS, finalidad y causa externa sin doble digitación.
 * **HU-07 — Firma Inmutable y Notas Aclaratorias (Res. 1995/1999):**  
   *Como* médico, *quiero* firmar y cerrar la atención generando un sello de integridad criptográfica y poder anexar notas aclaratorias posteriores, *para* cumplir la normativa colombiana de inmutabilidad.  
-  *Criterios de aceptación:* Una evolución cerrada bloquea `UPDATE`/`DELETE`; calcula `integrity_hash_sha256`; toda aclaración posterior se guarda en `clinical_addenda` con autor y timestamp; auditoría inmutable en `audit_logs`.
+  *Criterios de aceptación:* Solo el profesional responsable edita y firma la atención; una evolución cerrada bloquea `UPDATE`/`DELETE`; calcula `integrity_hash_sha256`; toda aclaración posterior se guarda en `clinical_addenda` con autor y timestamp; auditoría inmutable en `audit_logs`.
 * **HU-08 — Salidas Clínicas en PDF (Fórmula, Órdenes y Resumen):**  
   *Como* médico, *quiero* emitir en un clic la fórmula médica y órdenes en PDF con código QR de verificación de autenticidad, *para* entregar indicaciones claras al paciente.  
   *Criterios de aceptación:* PDF con datos REPS de la clínica, ReTHUS del médico y QR público que verifica autenticidad sin exponer diagnósticos.

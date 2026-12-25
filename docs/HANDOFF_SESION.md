@@ -1,5 +1,22 @@
 # Handoff de Sesión — `clinica-core`
 
+## 2026-12-25 — Paso 1 de la evaluación: facturación, RIPS, firma y abonos SaaS
+
+### Alcance (rama `fix/step1-billing-rips-signature-saas`, sin fusionar)
+1. `IssueHealthInvoiceAction`: sin valor inventado de $85.000; exige atención cerrada y valor mayor que cero (tarifa o valor manual auditado).
+2. RIPS: una atención se reporta con factura o sin factura, nunca por ambas vías. El borrador automático pasa a `superseded` al facturar y el envío masivo excluye los RIPS sin factura.
+3. HCE: solo el profesional responsable edita y firma (`ClinicalEncounterPolicy`, `CloseClinicalEncounterAction`).
+4. Abonos SaaS: `paid_amount` de Fluvia se trata como acumulado (`RecordSaasInvoicePaymentAction`).
+
+Sin cambios de esquema. Regresión en `tests/Feature/Audit/BillingAndSignatureIntegrityTest.php`.
+
+### Pendientes detectados
+1. No existe función para reasignar una atención abierta a otro profesional.
+2. `SettleVisitingScheduleFeesAction` todavía usa una base de $85.000 cuando falta tarifa.
+3. `ProcessFluviaWebhookAction` (recaudo clínico) suma `paid_amount`; falta confirmar con Fluvia si envía el abono o el acumulado.
+4. La regla `RVC014` rechaza toda FEV sin contrato con CUCON, incluidas las de pacientes particulares.
+5. Con valor manual, las líneas del JSON RIPS sin tarifa siguen en 0.
+
 ## 2026-12-24 — Remediación Integral de Auditoría (Bloques A, B y C)
 
 ### Alcance cerrado en `develop` (vía rama `fix/audit-remediation-blocks-a-b-c`)

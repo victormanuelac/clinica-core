@@ -29,6 +29,8 @@
 | **Nota Crédito / Débito** | Sí (NC/ND DIAN) | Número de factura afectada | `"NC"` / `"ND"` | `🔭` Fase posterior (enum y rutas Docker SISPRO preparados; falta emisión fiscal NC/ND DIAN y UI). |
 | **Modalidad Cápita / Agrupada** | Sí (1 FEV periódica) | Número de factura del periodo | `null` | `🔭` Fase posterior (contratos `capita` registrados; falta consolidación multi-usuario/multi-atención por periodo). |
 
+> **Una sola vía por atención:** una atención se reporta con FEV o como RIPS sin factura, nunca por ambas. Al facturar, el borrador sin factura pasa a `superseded`; si el RIPS sin factura ya se envió, la atención no puede facturarse. La FEV exige atención cerrada y valor mayor que cero.
+
 ---
 
 ## 3. Estructura del JSON RIPS (Ejemplo Comentado — Res. 948 de 2026)

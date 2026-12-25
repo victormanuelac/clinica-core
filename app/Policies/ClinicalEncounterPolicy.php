@@ -36,7 +36,8 @@ class ClinicalEncounterPolicy
             return false;
         }
 
-        return $user->can(ClinicPermission::ClinicalRecordsWrite->value);
+        return $encounter->isResponsibility($user)
+            && $user->can(ClinicPermission::ClinicalRecordsWrite->value);
     }
 
     public function sign(User $user, ClinicalEncounter $encounter): bool
@@ -45,7 +46,8 @@ class ClinicalEncounterPolicy
             return false;
         }
 
-        return $user->can(ClinicPermission::ClinicalRecordsSign->value);
+        return $encounter->isResponsibility($user)
+            && $user->can(ClinicPermission::ClinicalRecordsSign->value);
     }
 
     public function addAddendum(User $user, ClinicalEncounter $encounter): bool
