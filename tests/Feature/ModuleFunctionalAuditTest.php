@@ -365,7 +365,7 @@ test('Module 10, 11 & 12: orders/summary PDF+QR, outside-tenant immutability, HT
             'affiliation_regime' => AffiliationRegime::Particular,
         ]);
 
-        // Contrato vencido para probar RVC014 con isValidOn()
+        // Contrato vencido para probar LOC002 con isValidOn()
         $expiredContract = PayerContract::factory()->for($tenant)->create([
             'cucon_code' => 'CUCON-VENCIDO',
             'valid_from' => '2024-01-01',
@@ -399,13 +399,13 @@ test('Module 10, 11 & 12: orders/summary PDF+QR, outside-tenant immutability, HT
             'service_group_code' => '01',
         ]);
 
-        // M11: Multi-consulta + tipoUsuario Particular ('05') + RVC014 por contrato vencido
+        // M11: Multi-consulta + tipoUsuario Particular ('12') + LOC002 por contrato vencido
         $payload = app(Rips2026JsonSerializer::class)->serialize($tenant, $encounter, RipsOperationType::FevRips);
-        expect($payload['usuarios'][0]['tipoUsuario'])->toBe('05')
+        expect($payload['usuarios'][0]['tipoUsuario'])->toBe('12')
             ->and($payload['usuarios'][0]['servicios']['consultas'])->toHaveCount(2);
 
         $findings = app(RipsPreValidator::class)->validate($payload, $tenant, $encounter, RipsOperationType::FevRips);
-        expect(array_column($findings, 'rule_code'))->toContain('RVC014');
+        expect(array_column($findings, 'rule_code'))->toContain('LOC002');
 
         // M11: Clientes HTTP DIAN y MUV parsean respuestas HTTP reales
         $invoice = HealthInvoice::factory()->for($tenant)->create([

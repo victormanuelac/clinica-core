@@ -368,7 +368,7 @@ test('SQL triggers block mutations on diagnoses and procedures of closed encount
     });
 });
 
-test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, validates sex/age consistency (RVC025) and routes Docker MUV endpoints', function (): void {
+test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, validates sex/age consistency (RVC028) and routes Docker MUV endpoints', function (): void {
     (new NormativeCatalogsSeeder)->run();
 
     $tenant = Tenant::factory()->create(['subdomain' => 'ips-rips-b', 'nit' => '901555666-2', 'reps_code' => '760010000202']);
@@ -412,7 +412,7 @@ test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, val
             'is_locked' => true,
         ]);
 
-        // Diagnóstico obstétrico (O800) en paciente masculino -> debe disparar RVC025
+        // Diagnóstico obstétrico (O800) en paciente masculino -> debe disparar RVC028
         ClinicalDiagnosis::query()->create([
             'tenant_id' => $tenant->id,
             'encounter_id' => $encounter->id,
@@ -438,7 +438,7 @@ test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, val
             'encounter_id' => $encounter->id,
             'cups_code' => 'OTRO-01',
             'description' => 'Insumo médico descartable',
-            'service_group_code' => '04',
+            'service_group_code' => 'OS01',
             'quantity' => 2,
             'unit_value' => '15000.00',
         ]);
@@ -448,13 +448,14 @@ test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, val
 
         expect($servicios['consultas'][0]['numDocumentoIdentificacion'])->toBe('1020304050')
             ->and($servicios['medicamentos'][0]['codTecnologiaSalud'])->toBe('19934561-01')
-            ->and($servicios['medicamentos'][0]['concentracionMedicamento'])->toBe(50.0)
+            ->and($servicios['medicamentos'][0]['concentracionMedicamento'])->toBe(0)
             ->and($servicios['medicamentos'][0]['cantidadMedicamento'])->toBe(60)
             ->and($servicios['otrosServicios'])->toHaveCount(1)
-            ->and($servicios['otrosServicios'][0]['valorDispensacion'])->toBe(30000);
+            ->and($servicios['otrosServicios'][0]['tipoOS'])->toBe('01')
+            ->and($servicios['otrosServicios'][0]['vrServicio'])->toBe(0);
 
         $findings = app(RipsPreValidator::class)->validate($payload, $tenant, $encounter, RipsOperationType::RipsSinFactura);
-        expect(collect($findings)->pluck('rule_code')->all())->toContain('RVC025');
+        expect(collect($findings)->pluck('rule_code')->all())->toContain('RVC028');
 
         // HttpMuvClient en modo Docker enruta Nota de Ajuste a /CargarNotaAjuste
         config([

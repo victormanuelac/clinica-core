@@ -45,7 +45,7 @@ readonly class MuvErrorTranslator
         $friendlyHint = is_array($known) && isset($known['friendly_hint'])
             ? (string) $known['friendly_hint']
             : sprintf(
-                'Revise el campo %s según la regla %s y emita una Nota de Ajuste RS o reprocese el envío sin anular la factura.',
+                'Revise el campo %s según la regla %s y emita una Nota de Ajuste (NA) o reprocese el envío sin anular la factura.',
                 $fieldPath !== '' ? $fieldPath : 'reportado',
                 $code,
             );

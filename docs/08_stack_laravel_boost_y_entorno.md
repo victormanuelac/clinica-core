@@ -45,7 +45,7 @@ app/
 │   ├── Integrations/      # Conexión Fluvia ERP clínica, recaudos, consumos, reintentos y webhooks HMAC
 │   ├── Landlord/          # CRUD tenants, planes SaaS, suscripciones, facturación Fluvia SaaS, webhooks y auditoría Landlord
 │   ├── Patients/          # Registro y edición de pacientes cifrados (Ley 1581)
-│   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas RS y paquete ZIP
+│   ├── Rips/              # FEV-Salud, JSON RIPS, cola MUV, Notas de Ajuste y paquete ZIP
 │   ├── Specialists/       # Jornadas visitantes recurrentes y liquidación de honorarios CxP
 │   ├── Support/           # Soporte S1+S2+S3+S5 (tickets, incidentes, proactivos, sensibles, NPS, guías, canales Telegram/WhatsApp y sugerencias)
 │   └── Tenancy/           # Aprovisionamiento multi-tenant

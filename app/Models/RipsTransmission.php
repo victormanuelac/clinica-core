@@ -73,6 +73,27 @@ class RipsTransmission extends Model
     }
 
     /**
+     * Siguiente consecutivo de la clínica para RIPS sin factura (RSF) o Nota de Ajuste (NA).
+     *
+     * Debe llamarse dentro de una transacción.
+     */
+    public static function nextNoteNumber(RipsOperationType $operationType): string
+    {
+        $prefix = $operationType === RipsOperationType::RipsSinFactura ? 'RSF' : 'NA';
+        $latest = self::query()
+            ->where('operation_type', $operationType->value)
+            ->where('note_number', 'like', $prefix.'-%')
+            ->lockForUpdate()
+            ->orderByRaw('LENGTH(note_number) DESC')
+            ->orderByDesc('note_number')
+            ->value('note_number');
+
+        $sequence = is_string($latest) && preg_match('/(\d+)$/', $latest, $matches) === 1 ? (int) $matches[1] : 0;
+
+        return sprintf('%s-%05d', $prefix, $sequence + 1);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

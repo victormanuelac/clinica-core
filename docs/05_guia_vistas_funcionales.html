@@ -558,12 +558,12 @@
                     <td><strong>CLIN10448</strong><br><span style="font-size:11px;color:var(--muted);">FEV + RIPS</span></td>
                     <td>Nueva EPS<br><span style="font-size:11px;color:var(--muted);">CUCON-SIIFA-2026-00118</span></td>
                     <td><span class="badge badge-danger">Día 20 / 22</span></td>
-                    <td><span class="badge badge-danger">Rechazado (Regla RVC014)</span></td>
+                    <td><span class="badge badge-danger">Rechazado (Regla RVC095)</span></td>
                     <td>—</td>
                     <td><button class="btn btn-danger btn-sm" onclick="openErrorModal()">Ver Error y Corregir</button></td>
                   </tr>
                   <tr>
-                    <td><strong>RS-00019</strong><br><span style="font-size:11px;color:var(--muted);">Nota de Ajuste RIPS</span></td>
+                    <td><strong>NA-00019</strong><br><span style="font-size:11px;color:var(--muted);">Nota de Ajuste RIPS</span></td>
                     <td>Sanitas EPS<br><span style="font-size:11px;color:var(--muted);">Sobre FEV CLIN10399</span></td>
                     <td><span class="badge badge-warn">Día 14 / 22</span></td>
                     <td><span class="badge badge-info">En Cola MUV</span></td>
@@ -670,10 +670,10 @@
         <button class="btn btn-sm" onclick="closeModal('error-modal')">✕</button>
       </div>
       <div class="allergy-banner" style="font-weight:500;">
-        <strong>Regla RVC014 (Rechazo automático Res. 948/2026):</strong> El campo <code>codDiagnosticoPrincipalCIE11</code> es obligatorio para esta consulta y se envió vacío.
+        <strong>Regla RVC095 (Rechazo, Res. 948/2026):</strong> Falta <code>registroSIRAS</code> y el tipo de usuario es 10 (SOAT).
       </div>
       <p style="font-size:13px; color:#334155;">
-        <strong>Cómo corregirlo sin anular la factura DIAN:</strong> El sistema generará una corrección en el JSON RIPS (o <strong>Nota de Ajuste RS</strong>) asignando el código CIE-11 equivalente y reencolará únicamente esta factura hacia el MUV.
+        <strong>Cómo corregirlo sin anular la factura DIAN:</strong> El sistema generará una corrección en el JSON RIPS (o <strong>Nota de Ajuste NA</strong>) con el registro SIRAS y reencolará únicamente esta factura hacia el MUV.
       </p>
       <div class="modal-actions">
         <button class="btn" onclick="closeModal('error-modal')">Cerrar</button>

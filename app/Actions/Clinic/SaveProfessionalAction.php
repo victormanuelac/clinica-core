@@ -34,6 +34,9 @@ readonly class SaveProfessionalAction
      *     name?: string,
      *     email?: string,
      *     password?: string|null,
+     *     document_type?: string|null,
+     *     document_number?: string|null,
+     *     service_code?: string|null,
      *     rethus_number: string,
      *     specialty: string,
      *     contract_type: string|ProfessionalContractType,
@@ -117,6 +120,14 @@ readonly class SaveProfessionalAction
                 'fixed_visit_fee' => $fixedFee,
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ];
+
+            // Identificación y servicio habilitado: los exige el RIPS (C20, C21 y C08).
+            foreach (['document_type', 'document_number', 'service_code'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $value = strtoupper(trim((string) $data[$field]));
+                    $payload[$field] = $value !== '' ? $value : null;
+                }
+            }
 
             $targetActive = (bool) ($data['is_active'] ?? true);
 

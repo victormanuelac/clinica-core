@@ -27,9 +27,9 @@ class HelpArticlesSeeder extends Seeder
             ],
             [
                 'slug' => 'rips-corregir-rechazo-muv-nota-rs',
-                'title' => 'Cómo corregir un rechazo MUV y radicar Nota de Ajuste (RS)',
+                'title' => 'Cómo corregir un rechazo MUV y radicar Nota de Ajuste (NA)',
                 'summary' => 'Traduce códigos de rechazo SISPRO/MUV y controla el semáforo legal de 22 días hábiles (Res. 948/2026).',
-                'content_markdown' => "1. Abre **FEV-RIPS y Fluvia** y ubica las transmisiones en estado *Rechazado por reglas*.\n2. Revisa la explicación humana de cada regla MUV (ej. RVC014 o CUCON faltante).\n3. Si la factura aún no se radicó con CUV, corrige el dato faltante y pulsa **Reenviar al MUV**.\n4. Si requieres ajustar una factura emitida, genera la **Nota de Ajuste RS** y descarga el paquete ZIP con CUV para radicación.",
+                'content_markdown' => "1. Abre **FEV-RIPS y Fluvia** y ubica las transmisiones en estado *Rechazado por reglas*.\n2. Revisa la explicación humana de cada regla MUV (ej. RVC095 si falta el registro SIRAS, o LOC002 si el contrato no tiene CUCON vigente).\n3. Si la factura aún no se radicó con CUV, corrige el dato faltante y pulsa **Reenviar al MUV**.\n4. Si requieres ajustar una factura emitida, genera la **Nota de Ajuste (NA)** y descarga el paquete ZIP con CUV para radicación.",
                 'kind' => HelpArticleKind::Guide,
                 'estimated_minutes' => 3,
                 'target_routes' => ['rips.index', 'contracts.index'],

@@ -15,6 +15,11 @@ enum ColombianDocumentType: string
     case Pe = 'PE';
     case Pt = 'PT';
     case Sc = 'SC';
+    case Cd = 'CD';
+    case De = 'DE';
+    case Si = 'SI';
+    case As = 'AS';
+    case Ms = 'MS';
 
     public function label(): string
     {
@@ -28,6 +33,11 @@ enum ColombianDocumentType: string
             self::Pe => 'Permiso especial de permanencia',
             self::Pt => 'Permiso por protección temporal',
             self::Sc => 'Salvoconducto',
+            self::Cd => 'Carné diplomático',
+            self::De => 'Documento extranjero',
+            self::Si => 'Sin identificación',
+            self::As => 'Adulto sin identificar',
+            self::Ms => 'Menor sin identificar',
         };
     }
 }

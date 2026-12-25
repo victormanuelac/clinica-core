@@ -103,6 +103,9 @@ class DemoDataSeeder extends Seeder
             $doctor = Professional::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'user_id' => $seededUsers[ClinicRole::Medico->value]->id],
                 [
+                    'document_type' => 'CC',
+                    'document_number' => '1144000101',
+                    'service_code' => '328',
                     'rethus_number' => 'RETHUS-DEMO-1001',
                     'specialty' => 'Medicina General',
                     'contract_type' => ProfessionalContractType::Staff,
@@ -113,6 +116,9 @@ class DemoDataSeeder extends Seeder
             $visiting = Professional::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'user_id' => $seededUsers[ClinicRole::EspecialistaVisitante->value]->id],
                 [
+                    'document_type' => 'CC',
+                    'document_number' => '1144000202',
+                    'service_code' => '302',
                     'rethus_number' => 'RETHUS-DEMO-2002',
                     'specialty' => 'Cardiología',
                     'contract_type' => ProfessionalContractType::VisitingSpecialist,
@@ -223,6 +229,8 @@ class DemoDataSeeder extends Seeder
                     'birth_date' => '1988-05-14',
                     'biological_sex' => BiologicalSex::Female,
                     'phone_encrypted' => '3000000001',
+                    'municipality_code' => '76001',
+                    'zone_code' => '02',
                     'eps_code' => 'EPS999',
                     'affiliation_regime' => AffiliationRegime::Contributivo,
                     'allergies_encrypted' => 'Penicilina e Ibuprofeno',
@@ -361,17 +369,17 @@ class DemoDataSeeder extends Seeder
                     'rips_version' => 'res_948_2026',
                     'muv_status' => MuvStatus::Rejected,
                     'attempt_count' => 1,
-                    'last_error_summary' => 'Regla RVC060 rechazada por MUV.',
+                    'last_error_summary' => 'Regla RVC095 rechazada por MUV.',
                 ],
             );
 
             RipsValidationError::query()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'rips_transmission_id' => $rejectedTx->id, 'rule_code' => 'RVC060'],
+                ['tenant_id' => $tenant->id, 'rips_transmission_id' => $rejectedTx->id, 'rule_code' => 'RVC095'],
                 [
                     'severity' => ValidationSeverity::Error,
-                    'field_path' => 'usuarios[0].servicios.consultas[0].codDiagnosticoPrincipalCIE11',
-                    'muv_message' => 'Código o equivalencia diagnóstica CIE-11 requerida o inválida según regla SISPRO 2026.',
-                    'friendly_hint' => 'Agregue el diagnóstico equivalente CIE-11 en Columna 2 y emita una Nota de Ajuste RS sin anular la factura DIAN.',
+                    'field_path' => 'usuarios[0].registroSIRAS',
+                    'muv_message' => 'Debe ser informado el registro emitido por la plataforma SIRAS cuando el tipo de usuario reportado es 10 - Tomador / Amparado SOAT.',
+                    'friendly_hint' => 'Emita una Nota de Ajuste (NA) con el registro SIRAS, sin anular la factura DIAN.',
                     'is_resolved' => false,
                 ],
             );

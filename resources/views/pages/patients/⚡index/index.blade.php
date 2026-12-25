@@ -139,13 +139,26 @@
                     <x-stark-input
                         name="municipality_code"
                         wire:model="municipality_code"
-                        label="Municipio DANE"
+                        label="Municipio DANE de residencia"
                         placeholder="76001"
                     />
 
                     <x-stark-select name="zone_code" wire:model="zone_code" label="Zona territorial">
-                        <option value="01">01 · Urbana</option>
-                        <option value="02">02 · Rural</option>
+                        <option value="02">02 · Urbana</option>
+                        <option value="01">01 · Rural</option>
+                    </x-stark-select>
+
+                    <x-stark-select name="residence_country_code" wire:model="residence_country_code" label="País de residencia" required>
+                        @foreach (\App\Support\Rips\RipsReference::options('countries') as $code => $name)
+                            <option value="{{ $code }}">{{ $name }}</option>
+                        @endforeach
+                    </x-stark-select>
+
+                    <x-stark-select name="origin_country_code" wire:model="origin_country_code" label="País de origen">
+                        <option value="">Colombia si el documento es CC, TI, RC o CN</option>
+                        @foreach (\App\Support\Rips\RipsReference::options('countries') as $code => $name)
+                            <option value="{{ $code }}">{{ $name }}</option>
+                        @endforeach
                     </x-stark-select>
 
                     <x-stark-input

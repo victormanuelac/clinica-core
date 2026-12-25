@@ -155,8 +155,22 @@
                                 </div>
                             @endif
 
+                            <x-stark-select name="professional_document_type" wire:model="professional_document_type" label="Tipo de documento" required>
+                                @foreach (\App\Support\Rips\RipsReference::table('professional_document_types') as $docType)
+                                    <option value="{{ $docType }}">{{ $docType }}</option>
+                                @endforeach
+                            </x-stark-select>
+                            <x-stark-input name="professional_document_number" wire:model="professional_document_number" label="Documento de identidad (exigido por RIPS)" placeholder="1144000111" />
+
                             <x-stark-input name="rethus_number" wire:model="rethus_number" label="Número RETHUS" placeholder="RETHUS-2026-1045" required />
                             <x-stark-input name="specialty" wire:model="specialty" label="Especialidad médica" placeholder="Cardiología / Medicina General" required />
+
+                            <x-stark-select name="service_code" wire:model="service_code" label="Servicio habilitado REPS (exigido por RIPS)">
+                                <option value="">Seleccione el servicio</option>
+                                @foreach (\App\Support\Rips\RipsReference::options('services') as $code => $name)
+                                    <option value="{{ $code }}">{{ $code }} · {{ $name }}</option>
+                                @endforeach
+                            </x-stark-select>
 
                             <x-stark-select name="contract_type" wire:model.live="contract_type" label="Tipo de vinculación" required>
                                 @foreach (\App\Enums\ProfessionalContractType::cases() as $typeCase)

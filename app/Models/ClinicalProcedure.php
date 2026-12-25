@@ -21,6 +21,7 @@ use LogicException;
  * @property string $cups_code
  * @property string $description
  * @property string $service_group_code
+ * @property string|null $service_code
  * @property int $quantity
  * @property string|null $unit_value
  * @property Carbon|null $created_at
@@ -33,6 +34,7 @@ use LogicException;
     'cups_code',
     'description',
     'service_group_code',
+    'service_code',
     'quantity',
     'unit_value',
 ])]

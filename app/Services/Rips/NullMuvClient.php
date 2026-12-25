@@ -38,22 +38,24 @@ readonly class NullMuvClient implements MuvClientInterface
                 ];
             }
 
-            $consultation = $decoded['usuarios'][0]['servicios']['consultas'][0] ?? null;
+            $services = $decoded['usuarios'][0]['servicios'] ?? [];
+            $section = ! empty($services['consultas']) ? 'consultas' : 'procedimientos';
+            $care = $services[$section][0] ?? null;
 
-            if (! is_array($consultation) || empty($consultation['codDiagnosticoPrincipal'])) {
+            if (! is_array($care) || empty($care['codDiagnosticoPrincipal'])) {
                 $errors[] = [
-                    'rule_code' => 'RVC010',
+                    'rule_code' => 'RVG06',
                     'severity' => 'error',
-                    'field_path' => 'usuarios[0].servicios.consultas[0].codDiagnosticoPrincipal',
-                    'muv_message' => 'Diagnóstico principal CIE-10 faltante en el nodo de consultas.',
+                    'field_path' => sprintf('usuarios[0].servicios.%s[0].codDiagnosticoPrincipal', $section),
+                    'muv_message' => 'Diagnóstico principal CIE-10 faltante.',
                 ];
             }
 
-            if (is_array($consultation) && empty($consultation['codPrestador'])) {
+            if (is_array($care) && empty($care['codPrestador'])) {
                 $errors[] = [
-                    'rule_code' => 'RVC001',
+                    'rule_code' => 'RVC011',
                     'severity' => 'error',
-                    'field_path' => 'usuarios[0].servicios.consultas[0].codPrestador',
+                    'field_path' => sprintf('usuarios[0].servicios.%s[0].codPrestador', $section),
                     'muv_message' => 'Código REPS del prestador vacío.',
                 ];
             }

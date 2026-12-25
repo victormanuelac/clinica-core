@@ -429,26 +429,40 @@
                     </x-stark-select>
 
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <x-stark-select name="attention_purpose_code" wire:model.live="attention_purpose_code" label="Finalidad SISPRO" :disabled="$isLocked">
-                            <option value="16">16 · Diagnóstico / Control</option>
-                            <option value="10">10 · Atención del parto</option>
-                            <option value="11">11 · Atención recién nacido</option>
-                            <option value="15">15 · Detección temprana</option>
-                            <option value="44">44 · Promoción y prevención</option>
+                        <x-stark-select name="attention_purpose_code" wire:model.live="attention_purpose_code" label="Finalidad de la atención" :disabled="$isLocked">
+                            @foreach (\App\Support\Rips\RipsReference::table('purposes') as $code => $purpose)
+                                <option value="{{ $code }}">{{ $code }} · {{ $purpose['name'] }}{{ $purpose['consultation'] ? '' : ' (solo procedimientos)' }}{{ $purpose['procedure'] ? '' : ' (solo consultas)' }}</option>
+                            @endforeach
                         </x-stark-select>
 
-                        <x-stark-select name="external_cause_code" wire:model.live="external_cause_code" label="Causa externa" :disabled="$isLocked">
-                            <option value="38">38 · Enfermedad general</option>
-                            <option value="21">21 · Accidente de trabajo</option>
-                            <option value="22">22 · Accidente de tránsito</option>
-                            <option value="25">25 · Accidente común</option>
+                        <x-stark-select name="external_cause_code" wire:model.live="external_cause_code" label="Causa que motiva la atención" :disabled="$isLocked">
+                            @foreach (\App\Support\Rips\RipsReference::options('external_causes') as $code => $name)
+                                <option value="{{ $code }}">{{ $code }} · {{ $name }}</option>
+                            @endforeach
                         </x-stark-select>
                     </div>
 
-                    <div class="grid gap-3 sm:grid-cols-3">
+                    <x-stark-select name="user_type_code" wire:model.live="user_type_code" label="Tipo de usuario RIPS" :disabled="$isLocked">
+                        <option value="">Automático según contrato y régimen</option>
+                        @foreach (\App\Support\Rips\RipsReference::options('user_types') as $code => $name)
+                            <option value="{{ $code }}">{{ $code }} · {{ $name }}</option>
+                        @endforeach
+                    </x-stark-select>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
                         <x-stark-input name="authorization_number" wire:model.blur="authorization_number" label="Autorización EPS" placeholder="AUT-2026-..." :disabled="$isLocked" />
-                        <x-stark-input name="siras_registration_number" wire:model.blur="siras_registration_number" label="Registro SIRAS" placeholder="Obligatorio si tránsito" :disabled="$isLocked" />
-                        <x-stark-input name="dispensing_amount" type="number" min="0" step="100" wire:model.blur="dispensing_amount" label="Dispensación (COP)" :disabled="$isLocked" />
+                        <x-stark-input name="siras_registration_number" wire:model.blur="siras_registration_number" label="Registro SIRAS" placeholder="Obligatorio si es SOAT" :disabled="$isLocked" />
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label class="flex items-center gap-2 font-medium text-stark-text">
+                            <input type="checkbox" wire:model.live="disability_issued" @disabled($isLocked) class="size-4 rounded-sm border-2 border-stark-dark" />
+                            Se expidió incapacidad
+                        </label>
+                        <p class="text-stark-muted">
+                            Medicamentos dispensados:
+                            <span class="font-mono font-bold tabular-nums text-stark-dark" data-test="dispensing-total">COP {{ number_format((float) $encounter->dispensing_amount, 0, ',', '.') }}</span>
+                        </p>
                     </div>
 
                     {{-- Procedimientos CUPS --}}
@@ -519,6 +533,22 @@
                                         />
                                     </label>
                                 </div>
+                                @if (! str_starts_with((string) $proc['service_group_code'], \App\Support\Rips\RipsReference::OTHER_SERVICE_PREFIX))
+                                    <label class="flex items-center gap-1.5 text-[11px] font-medium text-stark-muted">
+                                        <span class="shrink-0">Servicio:</span>
+                                        <select
+                                            wire:change="updateProcedureMeta({{ $idx }}, 'service_code', $event.target.value)"
+                                            @disabled($isLocked)
+                                            aria-label="Servicio habilitado CUPS {{ $proc['cups_code'] }}"
+                                            class="w-full rounded-sm border border-stark-border bg-stark-surface px-2 py-1 text-xs text-stark-dark"
+                                        >
+                                            <option value="">El del catálogo o del profesional</option>
+                                            @foreach ($this->servicesForGroup($proc['service_group_code']) as $code => $name)
+                                                <option value="{{ $code }}" @selected((string) $code === (string) ($proc['service_code'] ?? ''))>{{ $code }} · {{ $name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -579,6 +609,14 @@
                                 <x-stark-input name="newFrequency" wire:model="newFrequency" label="Frecuencia" placeholder="Cada 12 horas" />
                                 <x-stark-input name="newDuration" wire:model="newDuration" label="Duración" placeholder="30 días" />
                                 <x-stark-input name="newTreatmentDays" type="number" min="1" max="365" wire:model="newTreatmentDays" label="Días tratamiento" />
+                                <x-stark-input name="newQuantity" type="number" min="1" max="999" wire:model="newQuantity" label="Cantidad" />
+                                <x-stark-select name="newDispenseUnit" wire:model="newDispenseUnit" label="Unidad de dispensación">
+                                    <option value="">Seleccione</option>
+                                    @foreach (\App\Support\Rips\RipsReference::options('dispense_units') as $code => $name)
+                                        <option value="{{ $code }}">{{ $name }}</option>
+                                    @endforeach
+                                </x-stark-select>
+                                <x-stark-input name="newUnitValue" type="number" min="0" step="0.01" wire:model="newUnitValue" label="Valor unitario si la clínica lo dispensa (COP)" />
                             </div>
                             <x-stark-button type="button" variant="secondary" size="sm" wire:click="addPrescription">
                                 Agregar medicamento
@@ -595,6 +633,9 @@
                                         @endif
                                     </p>
                                     <p class="text-stark-muted">{{ $item['dosage'] }}, {{ $item['frequency'] }} ({{ $item['duration'] }})</p>
+                                    @if ((float) ($item['unit_value'] ?? 0) > 0)
+                                        <p class="font-mono tabular-nums text-stark-muted">Dispensado: {{ $item['quantity'] ?? 1 }} × COP {{ number_format((float) $item['unit_value'], 0, ',', '.') }}</p>
+                                    @endif
                                 </div>
                                 @if (! $isLocked)
                                     <x-stark-button type="button" variant="danger" size="sm" wire:click="removePrescription({{ $idx }})">

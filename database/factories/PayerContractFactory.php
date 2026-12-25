@@ -25,7 +25,7 @@ class PayerContractFactory extends Factory
             'payer_name' => fake()->randomElement(['EPS Sura', 'Nueva EPS', 'Salud Total EPS', 'Sanitas EPS', 'Particular']).' '.fake()->city(),
             'payer_code_eps' => 'EPS'.fake()->numerify('###'),
             'cucon_code' => 'CUCON-SIIFA-2026-'.fake()->unique()->numerify('#####'),
-            'payment_modality' => fake()->randomElement(PaymentModality::cases()),
+            'payment_modality' => PaymentModality::Evento,
             'valid_from' => now()->subMonths(2)->toDateString(),
             'valid_until' => now()->addMonths(10)->toDateString(),
             'is_active' => true,

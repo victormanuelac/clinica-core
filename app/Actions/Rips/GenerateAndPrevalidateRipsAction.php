@@ -39,9 +39,9 @@ readonly class GenerateAndPrevalidateRipsAction
      *     cie10_code?: string|null,
      *     cie11_code?: string|null,
      *     cie11_name?: string|null,
-     *     cucon?: string|null,
      *     authorization_number?: string|null,
      *     siras_registration_number?: string|null,
+     *     user_type_code?: string|null,
      * }  $overrides
      */
     public function handle(
@@ -60,7 +60,7 @@ readonly class GenerateAndPrevalidateRipsAction
 
         return DB::transaction(function () use ($tenant, $encounter, $operationType, $actor, $invoice, $noteNumber, $overrides): RipsTransmission {
             $lockedEncounter = ClinicalEncounter::query()
-                ->with(['patient', 'professional.user', 'payerContract', 'evolution', 'diagnoses', 'procedures', 'appointment'])
+                ->with(['patient', 'professional.user', 'payerContract', 'evolution', 'diagnoses', 'procedures.cupsProcedure', 'appointment'])
                 ->lockForUpdate()
                 ->findOrFail($encounter->id);
 
@@ -81,6 +81,11 @@ readonly class GenerateAndPrevalidateRipsAction
                         MuvStatus::Rejected->value,
                     ])
                     ->update(['muv_status' => MuvStatus::Superseded->value]);
+            }
+
+            // El RIPS sin factura exige un número de envío propio y único (T04).
+            if ($operationType === RipsOperationType::RipsSinFactura) {
+                $noteNumber ??= RipsTransmission::nextNoteNumber($operationType);
             }
 
             $payload = $this->serializer->serialize(

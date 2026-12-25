@@ -36,6 +36,8 @@ use Illuminate\Support\Str;
  * @property string|null $address_encrypted
  * @property string|null $municipality_code
  * @property string $zone_code
+ * @property string $residence_country_code
+ * @property string|null $origin_country_code
  * @property string|null $eps_code
  * @property AffiliationRegime|null $affiliation_regime
  * @property string|null $vida_code
@@ -62,6 +64,8 @@ use Illuminate\Support\Str;
     'address_encrypted',
     'municipality_code',
     'zone_code',
+    'residence_country_code',
+    'origin_country_code',
     'eps_code',
     'affiliation_regime',
     'vida_code',
@@ -87,6 +91,14 @@ class Patient extends Model
 
     /** @use HasFactory<PatientFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'zone_code' => '02',
+        'residence_country_code' => '170',
+    ];
 
     protected static function booted(): void
     {
@@ -117,6 +129,23 @@ class Patient extends Model
             'address_encrypted' => 'encrypted',
             'allergies_encrypted' => 'encrypted',
         ];
+    }
+
+    /**
+     * País de origen: el registrado; los documentos que solo expide Colombia a sus nacionales lo implican.
+     */
+    public function originCountryCode(): ?string
+    {
+        if ($this->origin_country_code !== null && $this->origin_country_code !== '') {
+            return $this->origin_country_code;
+        }
+
+        return in_array($this->document_type, [
+            ColombianDocumentType::Cc,
+            ColombianDocumentType::Ti,
+            ColombianDocumentType::Rc,
+            ColombianDocumentType::Cn,
+        ], true) ? '170' : null;
     }
 
     public static function blindIndex(int $tenantId, ColombianDocumentType|string $documentType, string $documentNumber): string

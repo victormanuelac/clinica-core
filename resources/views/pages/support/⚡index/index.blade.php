@@ -390,7 +390,7 @@
 
                 <div class="md:col-span-2">
                     <label for="support-subject" class="block text-xs font-semibold text-stark-dark">Asunto (sin nombres ni cédulas de pacientes)</label>
-                    <input id="support-subject" type="text" wire:model="subject" placeholder="Ej. Error RVC014 al validar Nota RS en MUV" class="mt-1 w-full rounded-[6px] border-2 border-stark-dark bg-stark-surface px-3 py-2 text-sm text-stark-text" />
+                    <input id="support-subject" type="text" wire:model="subject" placeholder="Ej. Error RVC095 al validar Nota de Ajuste en MUV" class="mt-1 w-full rounded-[6px] border-2 border-stark-dark bg-stark-surface px-3 py-2 text-sm text-stark-text" />
                     @error('subject') <p class="mt-1 text-xs font-medium text-stark-danger">{{ $message }}</p> @enderror
                 </div>
 

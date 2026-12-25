@@ -22,7 +22,7 @@ readonly class IssueRipsAdjustmentNoteAction
     ) {}
 
     /**
-     * Emite una Nota de Ajuste RIPS (tipoNota = "RS") sin modificar montos de la factura DIAN original
+     * Emite una Nota de Ajuste RIPS (tipoNota = "NA") sin modificar montos de la factura DIAN original
      * ni alterar la HCE cerrada (acepta overrides exclusivos para corrección RIPS).
      *
      * @param  array{
@@ -30,9 +30,9 @@ readonly class IssueRipsAdjustmentNoteAction
      *     cie10_code?: string|null,
      *     cie11_code?: string|null,
      *     cie11_name?: string|null,
-     *     cucon?: string|null,
      *     authorization_number?: string|null,
      *     siras_registration_number?: string|null,
+     *     user_type_code?: string|null,
      * }  $overrides
      */
     public function handle(
@@ -59,27 +59,12 @@ readonly class IssueRipsAdjustmentNoteAction
                 ->lockForUpdate()
                 ->findOrFail($baseTransmission->id);
 
-            $latestNote = RipsTransmission::query()
-                ->where('operation_type', RipsOperationType::NotaAjuste)
-                ->whereNotNull('note_number')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->first();
-
-            $nextSeq = 1;
-
-            if ($latestNote instanceof RipsTransmission && is_string($latestNote->note_number) && preg_match('/(\d+)$/', $latestNote->note_number, $matches) === 1) {
-                $nextSeq = ((int) $matches[1]) + 1;
-            }
-
-            $noteNumber = sprintf('RS-%05d', $nextSeq);
-
             $newTransmission = $this->generator->handle(
                 encounter: $encounter,
                 operationType: RipsOperationType::NotaAjuste,
                 actor: $actor,
                 invoice: $lockedBase->healthInvoice,
-                noteNumber: $noteNumber,
+                noteNumber: RipsTransmission::nextNoteNumber(RipsOperationType::NotaAjuste),
                 overrides: $overrides,
             );
 

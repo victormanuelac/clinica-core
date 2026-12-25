@@ -63,7 +63,7 @@
   *Como* facturador, *quiero* emitir la factura electrónica con Anexo Sector Salud y validarla automáticamente junto al JSON RIPS en el MUV, *para* obtener el **CUV** y el paquete listo para radicación.  
   *Criterios de aceptación:* Ejecución asíncrona en Redis/Horizon; almacenamiento seguro de XML, JSON y CUV; descarga en ZIP del paquete completo de radicación.
 * **HU-11 — Tablero de Semáforo 22 Días Hábiles y Notas de Ajuste RIPS:**  
-  *Como* coordinador de facturación, *quiero* ver un semáforo con los días hábiles restantes por factura, leer rechazos MUV en lenguaje sencillo y emitir Notas de Ajuste de RIPS (`RS`), *para* evitar glosas por vencimiento o errores clínicos.  
+  *Como* coordinador de facturación, *quiero* ver un semáforo con los días hábiles restantes por factura, leer rechazos MUV en lenguaje sencillo y emitir Notas de Ajuste de RIPS (`NA`), *para* evitar glosas por vencimiento o errores clínicos.  
   *Criterios de aceptación:* Cálculo exacto de días hábiles excluyendo festivos colombianos; registro por regla en `rips_validation_errors`; reproceso individual sin rehacer lotes.
 
 ### Épica 5: Integración Dual Segura con Fluvia ERP

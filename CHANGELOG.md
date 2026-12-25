@@ -4,7 +4,16 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+### Added
+- Tablas oficiales SISPRO en `config/rips_tables.php` y captura de los datos que exige el RIPS: tipo de usuario e incapacidad en la atención, país de residencia y origen en pacientes, documento y servicio habilitado (REPS) en médicos, servicio por CUPS, y cantidad, unidad de dispensación y valor unitario en la fórmula.
+- Migración `2026_12_25_200001_align_rips_fields_with_official_tables`: agrega esos campos, corrige la zona (01 rural, 02 urbana) y convierte finalidades y causas mal rotuladas en atenciones abiertas.
+- `clinica:import-catalogs` y `/landlord/catalogos` aceptan la columna opcional `service_code` en CUPS.
+
 ### Changed
+- JSON RIPS reescrito según el Documento Técnico 1 v002: nombres y orden de campos, una fila por unidad, cirugías en `procedimientos` y `cucon` fuera del JSON.
+- `tipoNota`: la Nota de Ajuste usa `NA` y el RIPS sin factura usa `RS` con consecutivo propio (`RSF-00001`).
+- Las reglas de pre-validación usan código, significado y severidad oficiales; las notificaciones ya no bloquean. Los controles propios se identifican como `LOC`.
+- La factura incluye los medicamentos dispensados, además de los CUPS.
 - `/rips`: el envío masivo valida solo transmisiones con factura; los RIPS sin factura se envían uno a uno. El selector de atenciones muestra únicamente las cerradas y admite un valor manual cuando los procedimientos no tienen tarifa.
 - Nuevo estado `superseded` («Reemplazado por FEV») en `MuvStatus` para los borradores RIPS sin factura de una atención que luego se factura.
 
@@ -12,6 +21,10 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 - Eliminado el valor por defecto de $85.000 al emitir FEV: sin tarifa ni valor manual mayor que cero, la factura no se emite. Tampoco se factura una atención abierta.
 - Una atención ya no puede reportarse al MUV dos veces (con factura y sin factura).
 - Solo el profesional responsable puede editar y firmar una atención; los demás usuarios con acceso la ven en solo lectura.
+- Los pacientes particulares sin contrato pueden facturar y pre-validar RIPS; lo que pagan se registra como abono, no como copago.
+- El valor manual de la factura se reparte entre los CUPS sin tarifa, de modo que RIPS y factura suman lo mismo.
+- El municipio del paciente ya no se completa con Cali (76001) cuando falta.
+- Los resultados del MUV conservan su clase: rechazo o notificación.
 - Los abonos parciales de facturas SaaS se registran como acumulado de Fluvia, sin sumarse de nuevo a lo ya pagado.
 
 ## [0.3.1] - 2026-12-24

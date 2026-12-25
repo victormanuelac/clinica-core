@@ -37,7 +37,7 @@ beforeEach(function (): void {
     ]);
 });
 
-test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10, CIE-11, CUPS, CUCON, VIDA and dispensing value', function (): void {
+test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10, CIE-11, CUPS and dispensed medications', function (): void {
     Storage::fake('local');
 
     $tenant = Tenant::factory()->create([
@@ -91,7 +91,7 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
         ClinicalEvolution::factory()->for($tenant)->create([
             'encounter_id' => $encounter->id,
             'prescriptions_encrypted' => [
-                ['medication' => 'Losartán 50 mg', 'dosage' => '1 tab', 'frequency' => 'c/12h', 'duration' => '30 días'],
+                ['medication' => 'Losartán 50 mg', 'dosage' => '1 tab', 'frequency' => 'c/12h', 'duration' => '30 días', 'cum_code' => '19934561-01', 'unit_measure' => 'TAB', 'quantity' => 50, 'unit_value' => '500.00'],
             ],
         ]);
 
@@ -126,9 +126,9 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
             'encounter_id' => $encounter->id,
             'invoice_number' => 'CLIN10452',
             'dian_status' => DianInvoiceStatus::Accepted,
-            'subtotal_amount' => '85000.00',
+            'subtotal_amount' => '110000.00',
             'copay_amount' => '4500.00',
-            'total_amount' => '85000.00',
+            'total_amount' => '110000.00',
         ]);
 
         $this->actingAs($biller);
@@ -152,15 +152,18 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
         expect($json['numDocumentoIdObligado'])->toBe('901234567')
             ->and($json['numFactura'])->toBe('CLIN10452')
             ->and($json['tipoNota'])->toBeNull()
-            ->and($json['usuarios'][0]['codigoVIDA'])->toBe('VIDA-CO-2026-0001928374')
+            ->and($json['usuarios'][0])->not->toHaveKey('codigoVIDA')
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codConsulta'])->toBe('890201')
-            ->and($json['usuarios'][0]['servicios']['consultas'][0]['cucon'])->toBe('CUCON-SIIFA-2026-00491')
+            ->and($json['usuarios'][0]['servicios']['consultas'][0])->not->toHaveKey('cucon')
+            ->and($json['usuarios'][0]['servicios']['consultas'][0]['conceptoRecaudo'])->toBe('02')
+            ->and($json['usuarios'][0]['servicios']['consultas'][0]['valorPagoModerador'])->toBe(4500)
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipal'])->toBe('I10X')
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipalCIE11'])->toBe('BA00')
             ->and($json['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoRelacionado1'])->toBeNull()
-            ->and($json['usuarios'][0]['servicios']['medicamentos'][0]['valorDispensacion'])->toBe(25000);
+            ->and($json['usuarios'][0]['servicios']['medicamentos'][0]['vrServicio'])->toBe(25000)
+            ->and($json['usuarios'][0]['servicios']['medicamentos'][0]['vrDispensacion'])->toBe(0);
 
-        // Escenario RIPS sin factura y Nota de Ajuste RS
+        // Escenario RIPS sin factura y Nota de Ajuste NA
         $noInvoice = app(GenerateAndPrevalidateRipsAction::class)->handle(
             $encounter,
             RipsOperationType::RipsSinFactura,
@@ -168,6 +171,9 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
         );
         $noInvJson = json_decode(Crypt::decryptString((string) Storage::disk('local')->get((string) $noInvoice->json_storage_path)), true, 512, JSON_THROW_ON_ERROR);
         expect($noInvJson['numFactura'])->toBeNull()
+            ->and($noInvJson['tipoNota'])->toBe('RS')
+            ->and($noInvJson['numNota'])->toBe('RSF-00001')
+            ->and($noInvJson['usuarios'][0]['servicios']['consultas'][0]['vrServicio'])->toBe(0)
             ->and($noInvoice->muv_status)->toBe(MuvStatus::Prevalidated);
 
         $nota = app(GenerateAndPrevalidateRipsAction::class)->handle(
@@ -175,16 +181,16 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
             RipsOperationType::NotaAjuste,
             $biller,
             $invoice,
-            'RS-2026-01',
+            'NA-2026-01',
         );
         $notaJson = json_decode(Crypt::decryptString((string) Storage::disk('local')->get((string) $nota->json_storage_path)), true, 512, JSON_THROW_ON_ERROR);
-        expect($notaJson['tipoNota'])->toBe('RS')
+        expect($notaJson['tipoNota'])->toBe('NA')
             ->and($notaJson['numFactura'])->toBe('CLIN10452')
-            ->and($notaJson['numNota'])->toBe('RS-2026-01');
+            ->and($notaJson['numNota'])->toBe('NA-2026-01');
     });
 });
 
-test('RIPS pre-validator catches missing SIRAS on traffic accident and preserves tenant/RBAC isolation', function (): void {
+test('RIPS pre-validator catches missing SIRAS for SOAT users and preserves tenant/RBAC isolation', function (): void {
     Storage::fake('local');
 
     $tenantA = Tenant::factory()->create(['subdomain' => 'ips-rips-a']);
@@ -206,7 +212,8 @@ test('RIPS pre-validator catches missing SIRAS on traffic accident and preserves
         $doctorA->assignRole(ClinicRole::Medico->value);
 
         $encounter = ClinicalEncounter::factory()->for($tenantA)->create([
-            'external_cause_code' => '22', // Accidente de tránsito sin número SIRAS
+            'external_cause_code' => '23',
+            'user_type_code' => '10', // SOAT sin registro SIRAS
             'siras_registration_number' => null,
         ]);
 
@@ -220,7 +227,7 @@ test('RIPS pre-validator catches missing SIRAS on traffic accident and preserves
         );
 
         expect($transmission->muv_status)->toBe(MuvStatus::Rejected)
-            ->and($transmission->validationErrors->pluck('rule_code')->all())->toContain('RVC022');
+            ->and($transmission->validationErrors->pluck('rule_code')->all())->toContain('RVC095');
     });
 
     // Médico no tiene permiso RipsView/RipsManage -> 403
@@ -234,6 +241,6 @@ test('RIPS pre-validator catches missing SIRAS on traffic accident and preserves
         $this->actingAs($billerB);
 
         Livewire::test('pages::rips.index')
-            ->assertDontSee('RVC022');
+            ->assertDontSee('RVC095');
     });
 });

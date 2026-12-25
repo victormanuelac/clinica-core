@@ -63,6 +63,9 @@ class ImportNormativeCatalogsCommand extends Command
                         'group_code' => isset($row['group_code']) && trim((string) $row['group_code']) !== ''
                             ? mb_substr(trim((string) $row['group_code']), 0, 32)
                             : '01',
+                        ...(trim((string) ($row['service_code'] ?? '')) !== ''
+                            ? ['service_code' => mb_substr(trim((string) $row['service_code']), 0, 4)]
+                            : []),
                         'is_active' => true,
                     ],
                 );

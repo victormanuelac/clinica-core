@@ -18,10 +18,12 @@ use App\Models\PayerContract;
 use App\Models\PayerContractTariff;
 use App\Models\User;
 use App\Support\Clinical\VitalSignsCalculator;
+use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -64,13 +66,15 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
 
     public string $external_cause_code = '38';
 
+    public string $user_type_code = '';
+
+    public bool $disability_issued = false;
+
     public string $modality_code = '01';
 
     public string $authorization_number = '';
 
     public string $siras_registration_number = '';
-
-    public string $dispensing_amount = '0';
 
     public string $payer_contract_id = '';
 
@@ -97,7 +101,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
      *     cups_procedure_id: int|null,
      *     cups_code: string,
      *     description: string,
-     *     service_group_code: string,
+     *     service_group_code: string|null,
+     *     service_code: string|null,
      *     quantity: int,
      *     unit_value: string|null,
      * }>
@@ -117,6 +122,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
      *     unit_measure?: string|null,
      *     quantity?: int|null,
      *     treatment_days?: int|null,
+     *     unit_value?: string|null,
+     *     dispense_unit_code?: int|null,
      * }>
      */
     public array $prescriptions = [];
@@ -141,6 +148,10 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
     public int $newQuantity = 1;
 
     public int $newTreatmentDays = 30;
+
+    public string $newUnitValue = '';
+
+    public string $newDispenseUnit = '';
 
     public string $newDosage = '';
 
@@ -287,6 +298,7 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             'cups_code' => $catalog->code,
             'description' => $catalog->description,
             'service_group_code' => $catalog->group_code,
+            'service_code' => $catalog->service_code,
             'quantity' => 1,
             'unit_value' => $unitValue,
         ];
@@ -330,6 +342,9 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
                 ? number_format(max(0, (float) $trimmed), 2, '.', '')
                 : null;
             $this->autosave($autosave);
+        } elseif ($field === 'service_code' && ($value === '' || RipsReference::has('services', (int) $value))) {
+            $this->procedures[$index]['service_code'] = $value !== '' ? $value : null;
+            $this->autosave($autosave);
         }
     }
 
@@ -354,6 +369,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         $this->newConcentration = $med->concentration ?? '';
         $this->newPharmaceuticalForm = $med->pharmaceutical_form ?? '';
         $this->newUnitMeasure = $med->unit_measure ?? '';
+        $dispenseUnit = RipsReference::dispenseUnit($med->unit_measure);
+        $this->newDispenseUnit = $dispenseUnit !== null ? (string) $dispenseUnit : '';
         $this->medicationQuery = '';
     }
 
@@ -374,6 +391,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             'newDuration' => ['required', 'string', 'max:80'],
             'newQuantity' => ['integer', 'min:1', 'max:999'],
             'newTreatmentDays' => ['integer', 'min:1', 'max:365'],
+            'newUnitValue' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'newDispenseUnit' => ['nullable', Rule::in(array_keys(RipsReference::table('dispense_units')))],
         ]);
 
         $entry = [
@@ -405,6 +424,14 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             $entry['unit_measure'] = strtoupper(trim($this->newUnitMeasure));
         }
 
+        if ((float) $validated['newUnitValue'] > 0.0) {
+            $entry['unit_value'] = number_format((float) $validated['newUnitValue'], 2, '.', '');
+        }
+
+        if ($validated['newDispenseUnit'] !== '' && $validated['newDispenseUnit'] !== null) {
+            $entry['dispense_unit_code'] = (int) $validated['newDispenseUnit'];
+        }
+
         $this->prescriptions[] = $entry;
 
         $this->reset([
@@ -417,6 +444,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             'newDosage',
             'newFrequency',
             'newDuration',
+            'newUnitValue',
+            'newDispenseUnit',
             'medicationQuery',
         ]);
         $this->newQuantity = 1;
@@ -444,7 +473,11 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             return;
         }
 
-        $this->prescriptions = array_values($priorRx);
+        // Repetir la fórmula no implica que la clínica haya dispensado de nuevo.
+        $this->prescriptions = array_values(array_map(
+            static fn (array $rx): array => [...$rx, 'unit_value' => null],
+            $priorRx,
+        ));
 
         $this->autosave($autosave);
 
@@ -699,6 +732,19 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             ->get();
     }
 
+    /**
+     * @return array<int|string, string>
+     */
+    public function servicesForGroup(?string $group): array
+    {
+        $services = array_filter(
+            RipsReference::table('services'),
+            static fn (mixed $service): bool => is_array($service) && $service['group'] === $group,
+        );
+
+        return array_map(static fn (array $service): string => (string) $service['name'], $services);
+    }
+
     public function displayTimezone(): string
     {
         $tenant = app(TenantContext::class)->get();
@@ -722,7 +768,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
                 'modality_code' => $this->modality_code,
                 'authorization_number' => $this->authorization_number,
                 'siras_registration_number' => $this->siras_registration_number,
-                'dispensing_amount' => $this->dispensing_amount,
+                'user_type_code' => $this->user_type_code,
+                'disability_issued' => $this->disability_issued,
                 'chief_complaint' => $this->chief_complaint,
                 'subjective' => $this->subjective,
                 'objective' => $this->objective,
@@ -769,7 +816,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         $this->modality_code = $this->encounter->modality_code;
         $this->authorization_number = $this->encounter->authorization_number ?? '';
         $this->siras_registration_number = $this->encounter->siras_registration_number ?? '';
-        $this->dispensing_amount = $this->encounter->dispensing_amount ?? '0';
+        $this->user_type_code = $this->encounter->user_type_code ?? '';
+        $this->disability_issued = $this->encounter->disability_issued;
 
         $this->chief_complaint = $evolution !== null ? ($evolution->chief_complaint_encrypted ?? '') : '';
         $this->subjective = $evolution !== null ? ($evolution->subjective_encrypted ?? '') : '';
@@ -809,6 +857,7 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
                 'cups_code' => $proc->cups_code,
                 'description' => $proc->description,
                 'service_group_code' => $proc->service_group_code,
+                'service_code' => $proc->service_code,
                 'quantity' => $proc->quantity,
                 'unit_value' => $proc->unit_value,
             ])

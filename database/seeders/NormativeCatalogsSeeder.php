@@ -58,30 +58,30 @@ class NormativeCatalogsSeeder extends Seeder
         }
 
         $procedures = [
-            ['code' => '890201', 'description' => 'Consulta de primera vez por medicina general', 'group_code' => '01'],
-            ['code' => '890301', 'description' => 'Consulta de control o de seguimiento por medicina general', 'group_code' => '01'],
+            ['code' => '890201', 'description' => 'Consulta de primera vez por medicina general', 'group_code' => '01', 'service_code' => '328'],
+            ['code' => '890301', 'description' => 'Consulta de control o de seguimiento por medicina general', 'group_code' => '01', 'service_code' => '328'],
             ['code' => '890202', 'description' => 'Consulta de primera vez por medicina especializada', 'group_code' => '01'],
             ['code' => '890302', 'description' => 'Consulta de control o de seguimiento por medicina especializada', 'group_code' => '01'],
-            ['code' => '890283', 'description' => 'Consulta de primera vez por pediatría', 'group_code' => '01'],
-            ['code' => '890383', 'description' => 'Consulta de control o de seguimiento por pediatría', 'group_code' => '01'],
-            ['code' => '890250', 'description' => 'Consulta de primera vez por ginecología y obstetricia', 'group_code' => '01'],
-            ['code' => '890350', 'description' => 'Consulta de control o de seguimiento por ginecología y obstetricia', 'group_code' => '01'],
-            ['code' => '890228', 'description' => 'Consulta de primera vez por cardiología', 'group_code' => '01'],
-            ['code' => '890278', 'description' => 'Consulta de primera vez por ortopedia y traumatología', 'group_code' => '01'],
-            ['code' => '890238', 'description' => 'Consulta de primera vez por dermatología', 'group_code' => '01'],
-            ['code' => '890274', 'description' => 'Consulta de primera vez por neurología', 'group_code' => '01'],
-            ['code' => '890208', 'description' => 'Consulta de primera vez por psicología', 'group_code' => '01'],
+            ['code' => '890283', 'description' => 'Consulta de primera vez por pediatría', 'group_code' => '01', 'service_code' => '342'],
+            ['code' => '890383', 'description' => 'Consulta de control o de seguimiento por pediatría', 'group_code' => '01', 'service_code' => '342'],
+            ['code' => '890250', 'description' => 'Consulta de primera vez por ginecología y obstetricia', 'group_code' => '01', 'service_code' => '320'],
+            ['code' => '890350', 'description' => 'Consulta de control o de seguimiento por ginecología y obstetricia', 'group_code' => '01', 'service_code' => '320'],
+            ['code' => '890228', 'description' => 'Consulta de primera vez por cardiología', 'group_code' => '01', 'service_code' => '302'],
+            ['code' => '890278', 'description' => 'Consulta de primera vez por ortopedia y traumatología', 'group_code' => '01', 'service_code' => '339'],
+            ['code' => '890238', 'description' => 'Consulta de primera vez por dermatología', 'group_code' => '01', 'service_code' => '308'],
+            ['code' => '890274', 'description' => 'Consulta de primera vez por neurología', 'group_code' => '01', 'service_code' => '332'],
+            ['code' => '890208', 'description' => 'Consulta de primera vez por psicología', 'group_code' => '01', 'service_code' => '344'],
             ['code' => '895100', 'description' => 'Electrocardiograma de ritmo o de superficie SOD', 'group_code' => '02'],
-            ['code' => '902210', 'description' => 'Hemograma IV (hemoglobina, hematocrito, recuento de eritrocitos, leucocitos y plaquetas)', 'group_code' => '02'],
-            ['code' => '903841', 'description' => 'Glucosa en suero u otro fluido diferente a orina', 'group_code' => '02'],
-            ['code' => '903818', 'description' => 'Colesterol total y perfil lipídico', 'group_code' => '02'],
-            ['code' => '903895', 'description' => 'Creatinina en suero u otros fluidos', 'group_code' => '02'],
+            ['code' => '902210', 'description' => 'Hemograma IV (hemoglobina, hematocrito, recuento de eritrocitos, leucocitos y plaquetas)', 'group_code' => '02', 'service_code' => '706'],
+            ['code' => '903841', 'description' => 'Glucosa en suero u otro fluido diferente a orina', 'group_code' => '02', 'service_code' => '706'],
+            ['code' => '903818', 'description' => 'Colesterol total y perfil lipídico', 'group_code' => '02', 'service_code' => '706'],
+            ['code' => '903895', 'description' => 'Creatinina en suero u otros fluidos', 'group_code' => '02', 'service_code' => '706'],
         ];
 
         foreach ($procedures as $procedure) {
             CupsProcedure::query()->updateOrCreate(
                 ['code' => $procedure['code']],
-                ['description' => $procedure['description'], 'group_code' => $procedure['group_code'], 'is_active' => true],
+                ['description' => $procedure['description'], 'group_code' => $procedure['group_code'], 'service_code' => $procedure['service_code'] ?? null, 'is_active' => true],
             );
         }
 

@@ -10,6 +10,7 @@ use App\Enums\ColombianDocumentType;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\ColombianId\ColombianIdParser;
+use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,9 +50,13 @@ return new #[Title('Pacientes')] class extends Component
 
     public string $address = '';
 
-    public string $municipality_code = '76001';
+    public string $municipality_code = '';
 
-    public string $zone_code = '01';
+    public string $zone_code = '02';
+
+    public string $residence_country_code = '170';
+
+    public string $origin_country_code = '';
 
     public string $eps_code = '';
 
@@ -128,8 +133,10 @@ return new #[Title('Pacientes')] class extends Component
         $this->phone = $patient->phone_encrypted ?? '';
         $this->email = $patient->email_encrypted ?? '';
         $this->address = $patient->address_encrypted ?? '';
-        $this->municipality_code = $patient->municipality_code ?? '76001';
-        $this->zone_code = $patient->zone_code ?? '01';
+        $this->municipality_code = $patient->municipality_code ?? '';
+        $this->zone_code = $patient->zone_code;
+        $this->residence_country_code = $patient->residence_country_code;
+        $this->origin_country_code = $patient->origin_country_code ?? '';
         $this->eps_code = $patient->eps_code ?? '';
         $this->vida_code = $patient->vida_code ?? '';
         $this->affiliation_regime = $patient->affiliation_regime !== null
@@ -157,8 +164,10 @@ return new #[Title('Pacientes')] class extends Component
             'habeas_data_accepted',
             'showCreateForm',
         ]);
-        $this->municipality_code = '76001';
-        $this->zone_code = '01';
+        $this->municipality_code = '';
+        $this->zone_code = '02';
+        $this->residence_country_code = '170';
+        $this->origin_country_code = '';
         $this->resetValidation();
     }
 
@@ -182,8 +191,10 @@ return new #[Title('Pacientes')] class extends Component
             'phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:160'],
             'address' => ['nullable', 'string', 'max:255'],
-            'municipality_code' => ['nullable', 'string', 'max:10'],
+            'municipality_code' => ['nullable', 'regex:/^\d{5}$/'],
             'zone_code' => ['nullable', 'in:01,02'],
+            'residence_country_code' => ['required', Rule::in(array_keys(RipsReference::table('countries')))],
+            'origin_country_code' => ['nullable', Rule::in(array_keys(RipsReference::table('countries')))],
             'eps_code' => ['nullable', 'string', 'max:20'],
             'vida_code' => ['nullable', 'string', 'max:64'],
             'affiliation_regime' => ['nullable', Rule::enum(AffiliationRegime::class)],
@@ -196,6 +207,7 @@ return new #[Title('Pacientes')] class extends Component
 
         $validated = $this->validate($rules, [
             'habeas_data_accepted.accepted' => 'Debe confirmar la autorización de tratamiento de datos (Ley 1581 de 2012).',
+            'municipality_code.regex' => 'El municipio debe ser el código DANE de 5 dígitos.',
         ]);
 
         $user = Auth::user();
@@ -215,7 +227,9 @@ return new #[Title('Pacientes')] class extends Component
             'email' => $validated['email'] ?? null,
             'address' => $validated['address'] ?? null,
             'municipality_code' => ($validated['municipality_code'] ?? '') !== '' ? trim((string) $validated['municipality_code']) : null,
-            'zone_code' => ($validated['zone_code'] ?? '') !== '' ? (string) $validated['zone_code'] : '01',
+            'zone_code' => ($validated['zone_code'] ?? '') !== '' ? (string) $validated['zone_code'] : '02',
+            'residence_country_code' => $validated['residence_country_code'],
+            'origin_country_code' => $validated['origin_country_code'] ?? null,
             'eps_code' => $validated['eps_code'] ?? null,
             'vida_code' => ($validated['vida_code'] ?? '') !== '' ? trim((string) $validated['vida_code']) : null,
             'affiliation_regime' => $validated['affiliation_regime'] ?? null,

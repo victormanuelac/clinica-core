@@ -52,12 +52,15 @@ readonly class ImportNormativeCatalogAction
             }
 
             if ($catalog === 'cups') {
+                $service = trim((string) ($row['service_code'] ?? $row['servicio'] ?? ''));
                 $group = trim((string) ($row['group_code'] ?? $row['grupo'] ?? '01')) ?: '01';
                 CupsProcedure::query()->updateOrCreate(
                     ['code' => mb_substr($code, 0, 16)],
                     [
                         'description' => mb_substr($description, 0, 500),
                         'group_code' => mb_substr($group, 0, 32),
+                        // Sin columna de servicio se conserva el asignado antes.
+                        ...($service !== '' ? ['service_code' => mb_substr($service, 0, 4)] : []),
                         'is_active' => true,
                     ],
                 );
