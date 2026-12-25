@@ -32,7 +32,7 @@ Los sistemas hospitalarios tradicionales fracasan en clínicas pequeñas y media
 | **Auditoría Inmutable** | Registro de eventos `view`, `create`, `sign`, `addendum`, `export`, `rips_submit` en `audit_logs` con `user_id`, `tenant_id`, IP y timestamp. Prohibido incluir PHI/PII en logs de aplicación (`storage/logs`). | Res. 1995/1999 y Res. 839/2017 |
 | **Privacidad hacia Terceros** | **Google Calendar:** solo horario y código genérico de cita (cero cédula/diagnóstico). **Fluvia ERP:** solo tercero fiscal, recaudo y referencia de factura (cero datos clínicos). | Ley 1581 de 2012 |
 | **IA Clínica Segura (Fases Futuras)** | Capa previa de desidentificación (*PII Scrubbing*), contratos *Zero Data Retention*, aviso documentado al paciente, validación final del médico (*human-in-the-loop*) y exclusión de diagnóstico autónomo (evitar clasificación SaMD ante INVIMA). | Art. 23 Res. 1644 de 2026 |
-| **Respaldo y Retención** | Prohibición de borrado físico de HCE/auditoría y respaldos diarios locales cifrados AES-256 (`docker/scripts/backup-db.sh`, ventana local 35 días); replicación 3-2-1 a AWS S3 con *Object Lock* y archivo central de **15 años** (`🔭` infraestructura cloud productiva). | Res. 839 de 2017 |
+| **Respaldo y Retención** | Prohibición de borrado físico de HCE/auditoría y respaldos diarios locales cifrados AES-256 de base y archivos clínicos (`docker/scripts/backup-db.sh`, ventana local 35 días) con prueba semanal de restauración; replicación 3-2-1 a AWS S3 con *Object Lock* y archivo central de **15 años** (`🔭` infraestructura cloud productiva). | Res. 839 de 2017 |
 
 ---
 

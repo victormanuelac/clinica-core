@@ -100,6 +100,9 @@ test('full MVP cycle runs end-to-end: appointment receipt -> HCE -> FEV DIAN -> 
         $schedule = SpecialistVisitSchedule::factory()->for($tenant)->create([
             'professional_id' => $visiting->id,
             'status' => VisitScheduleStatus::Confirmed,
+            'start_date' => now('America/Bogota')->toDateString(),
+            'end_date' => null,
+            'recurrence_rule' => null,
             'max_slots' => 8,
         ]);
 
@@ -121,6 +124,8 @@ test('full MVP cycle runs end-to-end: appointment receipt -> HCE -> FEV DIAN -> 
             'patient_id' => $patient->id,
             'professional_id' => $visiting->id,
             'visit_schedule_id' => $schedule->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMinutes(20),
             'status' => AppointmentStatus::Confirmed,
             'copay_amount' => '15000.00',
         ]);
@@ -173,10 +178,10 @@ test('full MVP cycle runs end-to-end: appointment receipt -> HCE -> FEV DIAN -> 
             ->and($invoice->fresh()->fluvia_document_id)->toBe('doc_pilot_1');
 
         // 4. Liquidación de honorarios del especialista visitante (65% de 120.000 = 78.000) -> CxP Fluvia
-        $settled = app(SettleVisitingScheduleFeesAction::class)->handle($schedule, $biller);
-        expect($settled->settlement_amount)->toBe('78000.00')
+        $settled = app(SettleVisitingScheduleFeesAction::class)->handle($schedule, now('America/Bogota')->toDateString(), $biller);
+        expect($settled->amount)->toBe('78000.00')
             ->and($settled->fluvia_payable_id)->toBe('cxp_pilot_1')
-            ->and($settled->status)->toBe(VisitScheduleStatus::Completed);
+            ->and($schedule->fresh()->status)->toBe(VisitScheduleStatus::Completed);
 
         // 5. Test de conexión API v1 Fluvia
         $connCheck = app(TestFluviaConnectionAction::class)->handle();
@@ -341,6 +346,9 @@ test('Agenda copay collection and visiting specialist fee settlement work throug
         $schedule = SpecialistVisitSchedule::factory()->for($tenant)->create([
             'professional_id' => $visiting->id,
             'status' => VisitScheduleStatus::Confirmed,
+            'start_date' => now('America/Bogota')->toDateString(),
+            'end_date' => null,
+            'recurrence_rule' => null,
         ]);
 
         $patient = Patient::factory()->for($tenant)->create();
@@ -358,10 +366,13 @@ test('Agenda copay collection and visiting specialist fee settlement work throug
             ->assertHasNoErrors();
 
         Livewire::test('pages::specialists.index')
-            ->call('settleFees', $schedule->id)
+            ->call('openSettlement', $schedule->id)
+            ->assertSee('COP 350.000')
+            ->call('settleFees')
             ->assertHasNoErrors();
 
-        expect($schedule->fresh()->settlement_amount)->toBe('350000.00')
-            ->and($schedule->fresh()->fluvia_payable_id)->not->toBeNull();
+        $settlement = $schedule->settlements()->sole();
+        expect($settlement->amount)->toBe('350000.00')
+            ->and($settlement->fluvia_payable_id)->not->toBeNull();
     });
 });

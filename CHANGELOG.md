@@ -5,11 +5,14 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 ## [Unreleased]
 
 ### Added
+- Liquidación de honorarios por fecha de visita (`specialist_visit_settlements`, migración `2026_12_25_210001`), con vista previa del cálculo y valor manual opcional en `/medicos`.
+- `docker/scripts/verify-backup.sh` restaura el último respaldo en un MySQL desechable y confirma que estén todos los archivos citados en la base. `docker/scripts/install-backup-cron.sh` programa el respaldo diario y esa prueba semanal.
 - Tablas oficiales SISPRO en `config/rips_tables.php` y captura de los datos que exige el RIPS: tipo de usuario e incapacidad en la atención, país de residencia y origen en pacientes, documento y servicio habilitado (REPS) en médicos, servicio por CUPS, y cantidad, unidad de dispensación y valor unitario en la fórmula.
 - Migración `2026_12_25_200001_align_rips_fields_with_official_tables`: agrega esos campos, corrige la zona (01 rural, 02 urbana) y convierte finalidades y causas mal rotuladas en atenciones abiertas.
 - `clinica:import-catalogs` y `/landlord/catalogos` aceptan la columna opcional `service_code` en CUPS.
 
 ### Changed
+- `docker/scripts/backup-db.sh` respalda también los archivos clínicos, comprueba cada copia y solo entonces depura las vencidas. `restore-db.sh` acepta `--files` y valida todo antes de sobrescribir.
 - JSON RIPS reescrito según el Documento Técnico 1 v002: nombres y orden de campos, una fila por unidad, cirugías en `procedimientos` y `cucon` fuera del JSON.
 - `tipoNota`: la Nota de Ajuste usa `NA` y el RIPS sin factura usa `RS` con consecutivo propio (`RSF-00001`).
 - Las reglas de pre-validación usan código, significado y severidad oficiales; las notificaciones ya no bloquean. Los controles propios se identifican como `LOC`.
@@ -18,6 +21,9 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 - Nuevo estado `superseded` («Reemplazado por FEV») en `MuvStatus` para los borradores RIPS sin factura de una atención que luego se factura.
 
 ### Fixed
+- Liquidar una visita ya no cierra la jornada recurrente ni deja sin pagar las demás fechas.
+- Eliminados la base de $85.000 y el 60 % por defecto en honorarios: si falta un dato, se pide. El porcentaje se calcula sobre servicios, sin medicamentos ni facturas rechazadas.
+- Se puede quitar el contrato de una atención para pasarla a particular; los valores que venían de su tarifa se retiran y los escritos a mano se conservan.
 - Eliminado el valor por defecto de $85.000 al emitir FEV: sin tarifa ni valor manual mayor que cero, la factura no se emite. Tampoco se factura una atención abierta.
 - Una atención ya no puede reportarse al MUV dos veces (con factura y sin factura).
 - Solo el profesional responsable puede editar y firmar una atención; los demás usuarios con acceso la ven en solo lectura.

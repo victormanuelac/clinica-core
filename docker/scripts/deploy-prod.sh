@@ -47,3 +47,7 @@ docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" exec -T -u appuser app 
 docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" exec -T -u appuser app php artisan horizon:terminate || true
 
 echo "5/5 Despliegue productivo completado."
+
+if ! crontab -l 2> /dev/null | grep -qF "# clinica-core:backup"; then
+    echo "AVISO: el respaldo diario no está programado. Ejecute: bash docker/scripts/install-backup-cron.sh" >&2
+fi

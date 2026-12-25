@@ -492,10 +492,17 @@
                                     </x-status-badge>
                                 </td>
                                 <td class="px-4 py-3 font-mono text-xs tabular-nums">
+                                    @foreach ($schedule->settlements->take(3) as $settlement)
+                                        <p class="font-bold text-stark-dark">{{ $settlement->visit_date->format('d/m/Y') }} · COP {{ number_format((float) $settlement->amount, 0, ',', '.') }}</p>
+                                        <p class="text-stark-muted">{{ $settlement->fluvia_payable_id ? 'CxP: '.$settlement->fluvia_payable_id : 'Liquidada (pendiente CxP)' }}</p>
+                                    @endforeach
+                                    @if ($schedule->settlements->count() > 3)
+                                        <p class="text-stark-muted">y {{ $schedule->settlements->count() - 3 }} visita(s) más</p>
+                                    @endif
                                     @if ($schedule->settlement_amount !== null)
                                         <p class="font-bold text-stark-dark">COP {{ number_format((float) $schedule->settlement_amount, 0, ',', '.') }}</p>
                                         <p class="text-stark-muted">{{ $schedule->fluvia_payable_id ? 'CxP: '.$schedule->fluvia_payable_id : 'Liquidada (pendiente CxP)' }}</p>
-                                    @else
+                                    @elseif ($schedule->settlements->isEmpty())
                                         <span class="text-stark-muted">Sin liquidar</span>
                                     @endif
                                 </td>
@@ -541,12 +548,12 @@
                                                     Cancelar
                                                 </x-stark-button>
                                             @endif
-                                            @if (in_array($schedule->status, [\App\Enums\VisitScheduleStatus::Confirmed, \App\Enums\VisitScheduleStatus::Completed], true) && $schedule->settled_at === null)
+                                            @if (in_array($schedule->status, [\App\Enums\VisitScheduleStatus::Confirmed, \App\Enums\VisitScheduleStatus::Completed], true))
                                                 @can('settleFees', $schedule)
                                                     <x-stark-button
                                                         variant="brand"
                                                         size="sm"
-                                                        wire:click="settleFees({{ $schedule->id }})"
+                                                        wire:click="openSettlement({{ $schedule->id }})"
                                                         data-test="settle-schedule-{{ $schedule->id }}"
                                                     >
                                                         Liquidar honorarios
@@ -568,5 +575,46 @@
                 </table>
             </div>
         </x-stark-card>
+
+        <x-stark-modal name="settle-fees-modal" title="Liquidar honorarios de una visita" maxWidth="lg">
+            @if ($this->settlementPreview !== null)
+                @php $preview = $this->settlementPreview; @endphp
+                <form wire:submit="settleFees" class="space-y-4 text-sm">
+                    <p class="font-semibold text-stark-dark">
+                        {{ $preview['schedule']->professional?->user?->name ?? 'Especialista' }} · {{ $preview['schedule']->professional?->specialty }}
+                    </p>
+
+                    @if ($preview['dates'] === [])
+                        <p class="text-stark-muted">No hay visitas pendientes de liquidar en esta jornada.</p>
+                    @else
+                        <x-stark-select name="settlement_date" wire:model.live="settlement_date" label="Fecha de la visita" required>
+                            @foreach ($preview['dates'] as $date)
+                                <option value="{{ $date }}">{{ \Carbon\CarbonImmutable::parse($date)->format('d/m/Y') }}</option>
+                            @endforeach
+                        </x-stark-select>
+
+                        @if ($preview['fee'] !== null)
+                            <div class="rounded-sm border-2 border-stark-dark bg-stark-surface2 p-3" data-test="settlement-preview">
+                                <p class="font-mono text-lg font-bold tabular-nums text-stark-dark">COP {{ number_format($preview['fee']['amount'], 0, ',', '.') }}</p>
+                                <p class="text-xs text-stark-muted">
+                                    {{ $preview['fee']['basis']->label() }} · {{ $preview['fee']['attended'] }} cita(s) atendida(s)
+                                    @if ($preview['fee']['base'] !== null)
+                                        · {{ rtrim(rtrim(number_format((float) $preview['fee']['percentage'], 2, ',', '.'), '0'), ',') }} % de COP {{ number_format($preview['fee']['base'], 0, ',', '.') }}
+                                    @endif
+                                </p>
+                            </div>
+                        @elseif ($preview['error'] !== null)
+                            <p role="alert" class="rounded-sm border-2 border-stark-warning bg-stark-warning-bg px-3 py-2 text-xs font-semibold text-stark-warning">{{ $preview['error'] }}</p>
+                        @endif
+
+                        <x-stark-input name="settlement_amount" type="number" min="1" step="0.01" wire:model="settlement_amount" label="Valor manual (opcional, reemplaza el cálculo)" />
+
+                        <div class="flex justify-end">
+                            <x-stark-button type="submit" variant="brand" data-test="confirm-settlement">Liquidar visita</x-stark-button>
+                        </div>
+                    @endif
+                </form>
+            @endif
+        </x-stark-modal>
     @endif
 </section>

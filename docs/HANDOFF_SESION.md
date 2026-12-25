@@ -1,8 +1,22 @@
 # Handoff de Sesión — `clinica-core`
 
+## 2026-12-25 — Paso 3 de la evaluación: honorarios, contrato y respaldos
+
+### Alcance (rama `fix/step3-fees-contract-backups`, sin fusionar)
+1. Honorarios por fecha de visita (`VisitFeeCalculator`, `SettleVisitingScheduleFeesAction`, tabla `specialist_visit_settlements`), sin valores inventados.
+2. El contrato de una atención abierta se puede quitar o cambiar, con sus tarifas (`AutosaveClinicalEvolutionAction`, `/hce`).
+3. Respaldo de base y archivos clínicos, restauración validada, prueba semanal y programación por cron (`docker/scripts/`, guía en `docs/10`).
+
+Regresión en `tests/Feature/Specialists/VisitSettlementTest.php` y `tests/Feature/Clinical/EncounterPayerChangeTest.php`. Ciclo de respaldo, pérdida y restauración probado con Docker y MySQL 8.4.
+
+### Pendientes
+1. En cada servidor: crear `backup.env` y ejecutar `install-backup-cron.sh`.
+2. Las jornadas recurrentes liquidadas antes de este cambio quedaron cerradas. Solo ofrecen fechas posteriores a esa liquidación; revisar si alguna visita anterior quedó sin pagar.
+3. Réplica externa de los respaldos y aviso automático si fallan.
+
 ## 2026-12-25 — Paso 2 de la evaluación: JSON RIPS y reglas con las tablas oficiales
 
-### Alcance (rama `fix/step2-rips-json-official-tables`, sin fusionar)
+### Alcance (rama `fix/step2-rips-json-official-tables`, fusionada en `develop` con el PR #13)
 1. JSON RIPS según el Documento Técnico 1 v002 (`Rips2026JsonSerializer`, `RipsReference`, `config/rips_tables.php`).
 2. Pre-validación con códigos y severidades oficiales (`RipsPreValidator`, `config/rips_rules.php`).
 3. Valores: `RipsChargeCalculator` alinea factura y RIPS; la factura incluye medicamentos dispensados.
@@ -28,7 +42,7 @@ Sin cambios de esquema. Regresión en `tests/Feature/Audit/BillingAndSignatureIn
 
 ### Pendientes detectados
 1. No existe función para reasignar una atención abierta a otro profesional.
-2. `SettleVisitingScheduleFeesAction` todavía usa una base de $85.000 cuando falta tarifa.
+2. Resuelto en el paso 3: base de $85.000 en `SettleVisitingScheduleFeesAction`.
 3. `ProcessFluviaWebhookAction` (recaudo clínico) suma `paid_amount`; falta confirmar con Fluvia si envía el abono o el acumulado.
 4. Resueltos en el paso 2: FEV de particulares sin contrato y líneas RIPS en 0 con valor manual.
 

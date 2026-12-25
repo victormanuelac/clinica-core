@@ -152,6 +152,13 @@ else
     pass "deploy-prod.sh prohíbe migrate:fresh y realiza backup cifrado previo"
 fi
 
+if grep -q 'storage_run' docker/scripts/backup-db.sh && grep -q 'require_passphrase' docker/scripts/backup-db.sh \
+    && grep -q 'verify-backup.sh' docker/scripts/install-backup-cron.sh; then
+    pass "Respaldo cifrado cubre base y archivos clínicos, con prueba de restauración programada"
+else
+    fail "El respaldo debe cubrir base y archivos clínicos, y programar la prueba de restauración"
+fi
+
 # 10. Headers de seguridad en Nginx y Laravel (incluyendo Livewire)
 if grep -Eq 'X-Frame-Options' docker/nginx/snippets/security-headers.conf && grep -Eq "'livewire\*'" app/Http/Middleware/SecurityHeaders.php; then
     pass "Headers de seguridad activos en Nginx y rutas clínicas/Livewire de Laravel"

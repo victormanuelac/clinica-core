@@ -307,22 +307,40 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         $this->autosave($autosave);
     }
 
+    /**
+     * Al cambiar de pagador, los valores que venían de la tarifa anterior se reemplazan; los escritos a mano se conservan.
+     */
     public function updatedPayerContractId(string $value): void
     {
-        if ($value === '' || $this->procedures === [] || $this->encounter->isClosed()) {
-            return;
-        }
+        $this->authorize('update', $this->encounter);
 
-        $tariffs = PayerContractTariff::query()
-            ->where('payer_contract_id', (int) $value)
-            ->where('is_active', true)
-            ->pluck('unit_value', 'cups_code');
+        $previous = $this->encounter->payer_contract_id !== null ? $this->tariffs($this->encounter->payer_contract_id) : [];
+        $current = $value !== '' ? $this->tariffs((int) $value) : [];
 
         foreach ($this->procedures as $idx => $proc) {
-            if (($proc['unit_value'] === null || $proc['unit_value'] === '') && isset($tariffs[$proc['cups_code']])) {
-                $this->procedures[$idx]['unit_value'] = (string) $tariffs[$proc['cups_code']];
+            $code = $proc['cups_code'];
+            $unitValue = (string) ($proc['unit_value'] ?? '');
+            $fromPrevious = isset($previous[$code]) && $unitValue !== '' && (float) $unitValue === (float) $previous[$code];
+
+            if ($unitValue === '' || $fromPrevious) {
+                $this->procedures[$idx]['unit_value'] = $current[$code] ?? null;
             }
         }
+
+        $this->autosave(app(AutosaveClinicalEvolutionAction::class));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function tariffs(int $contractId): array
+    {
+        return PayerContractTariff::query()
+            ->where('payer_contract_id', $contractId)
+            ->where('is_active', true)
+            ->get(['cups_code', 'unit_value'])
+            ->mapWithKeys(static fn (PayerContractTariff $tariff): array => [$tariff->cups_code => $tariff->unit_value])
+            ->all();
     }
 
     public function updateProcedureMeta(int $index, string $field, string $value, AutosaveClinicalEvolutionAction $autosave): void

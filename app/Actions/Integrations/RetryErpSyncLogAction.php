@@ -14,6 +14,7 @@ use App\Jobs\Integrations\SyncValidatedInvoiceToFluviaJob;
 use App\Jobs\Integrations\SyncVisitingFeeToFluviaJob;
 use App\Models\ErpSyncLog;
 use App\Models\RipsTransmission;
+use App\Models\SpecialistVisitSettlement;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use RuntimeException;
@@ -66,11 +67,7 @@ readonly class RetryErpSyncLogAction
                     ->id,
                 $log->idempotency_key,
             ),
-            '/api/v1/cuentas-por-pagar/honorarios' => SyncVisitingFeeToFluviaJob::dispatch(
-                $tenant->id,
-                (int) $log->entity_id,
-                $log->idempotency_key,
-            ),
+            '/api/v1/cuentas-por-pagar/honorarios' => $this->dispatchVisitingFeeRetry($tenant->id, $log),
             '/api/v1/inventario/consumos' => $this->dispatchInventoryRetry($tenant->id, $log),
             default => throw new RuntimeException('Endpoint de sincronización no soportado para reintento.'),
         };
@@ -84,6 +81,20 @@ readonly class RetryErpSyncLogAction
                 'idempotency_key' => $log->idempotency_key,
             ],
             tenantId: $tenant->id,
+        );
+    }
+
+    private function dispatchVisitingFeeRetry(int $tenantId, ErpSyncLog $log): void
+    {
+        $settlement = $log->entity_type === SpecialistVisitSettlement::class
+            ? SpecialistVisitSettlement::query()->findOrFail((int) $log->entity_id)
+            : null;
+
+        SyncVisitingFeeToFluviaJob::dispatch(
+            $tenantId,
+            $settlement !== null ? $settlement->specialist_visit_schedule_id : (int) $log->entity_id,
+            $log->idempotency_key,
+            $settlement?->id,
         );
     }
 

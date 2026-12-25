@@ -293,9 +293,12 @@ test('Module 7, 8 & 9: agenda drawer sends selected payment method, general cale
         $emptySchedule = SpecialistVisitSchedule::factory()->for($tenant)->create([
             'professional_id' => $prof->id,
             'status' => VisitScheduleStatus::Confirmed,
+            'start_date' => now($tenant->timezone)->toDateString(),
+            'end_date' => null,
+            'recurrence_rule' => null,
         ]);
-        expect(fn () => app(SettleVisitingScheduleFeesAction::class)->handle($emptySchedule, $admin))
-            ->toThrow(RuntimeException::class);
+        expect(fn () => app(SettleVisitingScheduleFeesAction::class)->handle($emptySchedule, now($tenant->timezone)->toDateString(), $admin))
+            ->toThrow(ValidationException::class);
 
         // M9: Badge "Pausado" cuando Google Calendar tiene token pero sync_enabled = false
         $this->actingAs($docUser);
