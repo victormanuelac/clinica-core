@@ -22,11 +22,13 @@ use App\Models\HealthInvoice;
 use App\Models\RipsTransmission;
 use App\Models\User;
 use App\Support\Rips\ColombianBusinessCalendar;
+use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -42,6 +44,10 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
 
     public string $invoice_subtotal = '';
 
+    public string $user_type_code = '';
+
+    public string $siras_registration_number = '';
+
     public ?int $selectedTransmissionId = null;
 
     public string $rsCie11Code = '';
@@ -49,8 +55,6 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     public string $rsCie11Name = '';
 
     public string $rsCupsCode = '';
-
-    public string $rsCucon = '';
 
     public string $rsSiras = '';
 
@@ -82,7 +86,9 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $validated = $this->validate([
             'encounter_id' => ['required', 'integer'],
             'operation_type' => ['required', 'string'],
-            'note_number' => ['nullable', 'string', 'max:40'],
+            'note_number' => ['nullable', 'string', 'max:20'],
+            'user_type_code' => ['nullable', Rule::in(array_keys(RipsReference::table('user_types')))],
+            'siras_registration_number' => ['nullable', 'string', 'max:40'],
             'invoice_subtotal' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
         ]);
 
@@ -94,6 +100,8 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
 
         $encounter = ClinicalEncounter::query()->findOrFail((int) $validated['encounter_id']);
         $operationType = RipsOperationType::from($validated['operation_type']);
+        $userType = ($validated['user_type_code'] ?? '') !== '' ? (string) $validated['user_type_code'] : null;
+        $siras = trim((string) ($validated['siras_registration_number'] ?? ''));
         $invoice = $encounter->healthInvoices()->latest('id')->first();
 
         if ($operationType === RipsOperationType::FevRips && ! $invoice instanceof HealthInvoice) {
@@ -102,6 +110,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
                 $encounter,
                 $user,
                 $subtotal !== null && $subtotal !== '' ? (float) $subtotal : null,
+                $userType,
             );
         }
 
@@ -111,9 +120,13 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
             actor: $user,
             invoice: $invoice,
             noteNumber: ($validated['note_number'] ?? '') !== '' ? trim((string) $validated['note_number']) : null,
+            overrides: [
+                'user_type_code' => $userType,
+                'siras_registration_number' => $siras !== '' ? $siras : null,
+            ],
         );
 
-        $this->reset(['note_number']);
+        $this->reset(['note_number', 'user_type_code', 'siras_registration_number']);
 
         Flux::toast(
             variant: $transmission->validationErrors->isEmpty() ? 'success' : 'warning',
@@ -189,7 +202,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $this->authorize('view', $transmission);
 
         $this->selectedTransmissionId = $transmission->id;
-        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsCucon', 'rsSiras', 'rsAuthorization']);
+        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsSiras', 'rsAuthorization']);
         $this->dispatch('open-stark-modal', 'muv-error-modal');
     }
 
@@ -212,7 +225,6 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
             'rsCie11Code' => ['nullable', 'string', 'max:24'],
             'rsCie11Name' => ['nullable', 'string', 'max:255'],
             'rsCupsCode' => ['nullable', 'string', 'max:16'],
-            'rsCucon' => ['nullable', 'string', 'max:64'],
             'rsSiras' => ['nullable', 'string', 'max:40'],
             'rsAuthorization' => ['nullable', 'string', 'max:40'],
         ]);
@@ -221,7 +233,6 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
             'cie11_code' => $validated['rsCie11Code'] !== '' ? strtoupper(trim((string) $validated['rsCie11Code'])) : null,
             'cie11_name' => $validated['rsCie11Name'] !== '' ? trim((string) $validated['rsCie11Name']) : null,
             'cups_code' => $validated['rsCupsCode'] !== '' ? trim((string) $validated['rsCupsCode']) : null,
-            'cucon' => $validated['rsCucon'] !== '' ? strtoupper(trim((string) $validated['rsCucon'])) : null,
             'siras_registration_number' => $validated['rsSiras'] !== '' ? trim((string) $validated['rsSiras']) : null,
             'authorization_number' => $validated['rsAuthorization'] !== '' ? trim((string) $validated['rsAuthorization']) : null,
         ];
@@ -229,12 +240,12 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $note = $action->handle($base, $user, true, $overrides);
 
         $this->selectedTransmissionId = null;
-        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsCucon', 'rsSiras', 'rsAuthorization']);
+        $this->reset(['rsCie11Code', 'rsCie11Name', 'rsCupsCode', 'rsSiras', 'rsAuthorization']);
         $this->dispatch('close-stark-modal', 'muv-error-modal');
 
         Flux::toast(
             variant: $note->muv_status === MuvStatus::Validated ? 'success' : 'info',
-            text: sprintf('Nota de Ajuste %s procesada (%s) sin alterar la factura DIAN.', $note->note_number ?? 'RS', $note->muv_status->label()),
+            text: sprintf('Nota de Ajuste %s procesada (%s) sin alterar la factura DIAN.', $note->note_number ?? 'NA', $note->muv_status->label()),
         );
     }
 

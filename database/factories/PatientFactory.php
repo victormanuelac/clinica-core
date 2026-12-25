@@ -43,7 +43,7 @@ class PatientFactory extends Factory
             'email_encrypted' => fake()->unique()->safeEmail(),
             'address_encrypted' => fake()->streetAddress(),
             'municipality_code' => '76622',
-            'zone_code' => '01',
+            'zone_code' => '02',
             'eps_code' => 'EPS010',
             'affiliation_regime' => AffiliationRegime::Contributivo,
             'vida_code' => null,

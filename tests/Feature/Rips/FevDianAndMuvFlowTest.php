@@ -179,7 +179,7 @@ test('FEV-Salud DIAN emission, MUV queue submission, CUV persistence and ZIP rad
         ->and($entries)->toContain('ACUSE-MUV-CLIN00001.json');
 });
 
-test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without altering invoice totals, and isolates tenants', function (): void {
+test('MUV rejection translates rules, allows issuing Nota de Ajuste NA without altering invoice totals, and isolates tenants', function (): void {
     Storage::fake('local');
 
     $tenantA = Tenant::factory()->create(['subdomain' => 'ips-a', 'reps_code' => '760010000001']);
@@ -188,7 +188,7 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
     [$billerA, $encounterA] = createClinicalEncounterFixture($tenantA);
     [$billerB] = createClinicalEncounterFixture($tenantB);
 
-    // Simula un rechazo MUV en el primer envío y éxito al emitir Nota de Ajuste RS
+    // Simula un rechazo MUV en el primer envío y éxito al emitir Nota de Ajuste NA
     $fakeMuv = new class implements MuvClientInterface
     {
         public function submitPackage(
@@ -200,8 +200,8 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
             if ($transmission->operation_type === RipsOperationType::NotaAjuste) {
                 return new MuvSubmissionResult(
                     validated: true,
-                    cuvCode: 'CUV-948-RS-FIXED',
-                    officialMessage: 'Nota de ajuste RS aprobada.',
+                    cuvCode: 'CUV-948-NA-FIXED',
+                    officialMessage: 'Nota de ajuste NA aprobada.',
                     ackPayloadJson: '{"resultadoValidacion":true}',
                 );
             }
@@ -211,7 +211,7 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
                 cuvCode: null,
                 officialMessage: 'Rechazo MUV por CIE-11 faltante.',
                 errors: [[
-                    'rule_code' => 'RVC060',
+                    'rule_code' => 'RVG06',
                     'severity' => 'error',
                     'field_path' => 'usuarios[0].servicios.consultas[0].codDiagnosticoPrincipalCIE11',
                     'muv_message' => 'Falta CIE-11 en consulta.',
@@ -230,8 +230,8 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
 
         expect($rejected->muv_status)->toBe(MuvStatus::Rejected)
             ->and($rejected->validationErrors)->toHaveCount(1)
-            ->and($rejected->validationErrors->first()?->rule_code)->toBe('RVC060')
-            ->and($rejected->validationErrors->first()?->friendly_hint)->toContain('Nota de Ajuste RS');
+            ->and($rejected->validationErrors->first()?->rule_code)->toBe('RVG06')
+            ->and($rejected->validationErrors->first()?->friendly_hint)->toContain('vuelva a generar el RIPS');
 
         $note = app(IssueRipsAdjustmentNoteAction::class)->handle($rejected, $billerA, true, [
             'cie11_code' => 'BA00',
@@ -239,21 +239,21 @@ test('MUV rejection translates rules, allows issuing Nota de Ajuste RS without a
         ]);
 
         expect($note->operation_type)->toBe(RipsOperationType::NotaAjuste)
-            ->and($note->note_number)->toBe('RS-00001')
+            ->and($note->note_number)->toBe('NA-00001')
             ->and($note->base_transmission_id)->toBe($rejected->id)
             ->and($note->muv_status)->toBe(MuvStatus::Validated)
-            ->and($note->cuv_code)->toBe('CUV-948-RS-FIXED');
+            ->and($note->cuv_code)->toBe('CUV-948-NA-FIXED');
 
-        // Verifica que los overrides RS llegaron al JSON sin alterar la HCE cerrada inmutable
-        $rsJson = json_decode(Crypt::decryptString((string) Storage::disk('local')->get((string) $note->json_storage_path)), true, 512, JSON_THROW_ON_ERROR);
-        expect($rsJson['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipalCIE11'])->toBe('BA00')
-            ->and($rsJson['usuarios'][0]['servicios']['consultas'][0]['nomDiagnosticoPrincipalCIE11'])->toBe('Hipertensión esencial')
+        // Verifica que los overrides llegaron al JSON sin alterar la HCE cerrada inmutable
+        $noteJson = json_decode(Crypt::decryptString((string) Storage::disk('local')->get((string) $note->json_storage_path)), true, 512, JSON_THROW_ON_ERROR);
+        expect($noteJson['usuarios'][0]['servicios']['consultas'][0]['codDiagnosticoPrincipalCIE11'])->toBe('BA00')
+            ->and($noteJson['usuarios'][0]['servicios']['consultas'][0]['nomCodDiagnosticoPrincipalCIE11'])->toBe('Hipertensión esencial')
             ->and($encounterA->fresh()->diagnoses()->where('system', DiagnosisSystem::Cie11)->exists())->toBeFalse();
 
         // Verifica que el envío MUV registra AuditAction::RipsSubmit
         expect(AuditLog::query()->where('action', AuditAction::RipsSubmit)->exists())->toBeTrue();
 
-        // Verifica que los montos de la factura DIAN no fueron alterados por la Nota de Ajuste RS
+        // Verifica que los montos de la factura DIAN no fueron alterados por la Nota de Ajuste NA
         $freshInvoice = HealthInvoice::query()->findOrFail($invoice->id);
         expect($freshInvoice->total_amount)->toBe('110000.00');
 

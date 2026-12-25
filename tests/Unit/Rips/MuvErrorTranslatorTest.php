@@ -8,13 +8,13 @@ test('muv error translator maps official rule codes into actionable spanish hint
     $translator = new MuvErrorTranslator;
 
     $known = $translator->translate([
-        'rule_code' => 'rvc060',
-        'muv_message' => 'Missing CIE-11 mapping',
+        'rule_code' => 'rvg06',
+        'muv_message' => 'Contenido no permitido',
     ]);
 
-    expect($known['rule_code'])->toBe('RVC060')
+    expect($known['rule_code'])->toBe('RVG06')
         ->and($known['severity'])->toBe('error')
-        ->and($known['friendly_hint'])->toContain('Nota de Ajuste RS');
+        ->and($known['friendly_hint'])->toContain('vuelva a generar el RIPS');
 
     $unknown = $translator->translate([
         'rule_code' => 'SISPRO_999',
@@ -24,5 +24,6 @@ test('muv error translator maps official rule codes into actionable spanish hint
 
     expect($unknown['rule_code'])->toBe('SISPRO_999')
         ->and($unknown['friendly_hint'])->toContain('usuarios[0].codigoVIDA')
-        ->and($unknown['friendly_hint'])->toContain('SISPRO_999');
+        ->and($unknown['friendly_hint'])->toContain('SISPRO_999')
+        ->and($unknown['friendly_hint'])->toContain('Nota de Ajuste (NA)');
 });

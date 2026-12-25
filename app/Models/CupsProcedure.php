@@ -16,11 +16,12 @@ use Illuminate\Support\Facades\DB;
  * @property string $code
  * @property string $description
  * @property string|null $group_code
+ * @property string|null $service_code
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['code', 'description', 'group_code', 'is_active'])]
+#[Fillable(['code', 'description', 'group_code', 'service_code', 'is_active'])]
 class CupsProcedure extends Model
 {
     /**

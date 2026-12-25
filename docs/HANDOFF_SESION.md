@@ -1,8 +1,24 @@
 # Handoff de Sesión — `clinica-core`
 
+## 2026-12-25 — Paso 2 de la evaluación: JSON RIPS y reglas con las tablas oficiales
+
+### Alcance (rama `fix/step2-rips-json-official-tables`, sin fusionar)
+1. JSON RIPS según el Documento Técnico 1 v002 (`Rips2026JsonSerializer`, `RipsReference`, `config/rips_tables.php`).
+2. Pre-validación con códigos y severidades oficiales (`RipsPreValidator`, `config/rips_rules.php`).
+3. Valores: `RipsChargeCalculator` alinea factura y RIPS; la factura incluye medicamentos dispensados.
+4. Formularios de atención, pacientes, médicos y `/rips` con las tablas oficiales.
+5. Migración `2026_12_25_200001`, probada en MySQL 8.4 con `migrate`, `rollback` y `migrate`.
+
+Regresión en `tests/Feature/Rips/OfficialRipsTablesTest.php`. Detalle y límites en `docs/04`.
+
+### Antes de usarlo con datos reales
+1. Completar documento y servicio habilitado de cada médico, y municipio de cada paciente: sin ellos la pre-validación rechaza.
+2. Las atenciones ya cerradas conservan los códigos antiguos porque son inmutables.
+3. La FEV se emite antes de pre-validar el RIPS: un rechazo local deja la factura emitida y se corrige con Nota de Ajuste o reproceso.
+
 ## 2026-12-25 — Paso 1 de la evaluación: facturación, RIPS, firma y abonos SaaS
 
-### Alcance (rama `fix/step1-billing-rips-signature-saas`, sin fusionar)
+### Alcance (rama `fix/step1-billing-rips-signature-saas`, fusionada en `develop` con el PR #12)
 1. `IssueHealthInvoiceAction`: sin valor inventado de $85.000; exige atención cerrada y valor mayor que cero (tarifa o valor manual auditado).
 2. RIPS: una atención se reporta con factura o sin factura, nunca por ambas vías. El borrador automático pasa a `superseded` al facturar y el envío masivo excluye los RIPS sin factura.
 3. HCE: solo el profesional responsable edita y firma (`ClinicalEncounterPolicy`, `CloseClinicalEncounterAction`).
@@ -14,8 +30,7 @@ Sin cambios de esquema. Regresión en `tests/Feature/Audit/BillingAndSignatureIn
 1. No existe función para reasignar una atención abierta a otro profesional.
 2. `SettleVisitingScheduleFeesAction` todavía usa una base de $85.000 cuando falta tarifa.
 3. `ProcessFluviaWebhookAction` (recaudo clínico) suma `paid_amount`; falta confirmar con Fluvia si envía el abono o el acumulado.
-4. La regla `RVC014` rechaza toda FEV sin contrato con CUCON, incluidas las de pacientes particulares.
-5. Con valor manual, las líneas del JSON RIPS sin tarifa siguen en 0.
+4. Resueltos en el paso 2: FEV de particulares sin contrato y líneas RIPS en 0 con valor manual.
 
 ## 2026-12-24 — Remediación Integral de Auditoría (Bloques A, B y C)
 

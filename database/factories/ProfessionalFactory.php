@@ -23,6 +23,9 @@ class ProfessionalFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'user_id' => User::factory(),
+            'document_type' => 'CC',
+            'document_number' => fake()->unique()->numerify('11########'),
+            'service_code' => '328',
             'rethus_number' => 'RETHUS-'.fake()->unique()->numerify('######'),
             'specialty' => fake()->randomElement(['Medicina General', 'Pediatría', 'Cardiología', 'Ginecología']),
             'contract_type' => ProfessionalContractType::Staff,

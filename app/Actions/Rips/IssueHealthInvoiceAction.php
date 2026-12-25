@@ -11,7 +11,9 @@ use App\Enums\DianInvoiceStatus;
 use App\Models\ClinicalEncounter;
 use App\Models\HealthInvoice;
 use App\Models\User;
+use App\Services\Rips\RipsChargeCalculator;
 use App\Support\Rips\ColombianBusinessCalendar;
+use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -27,12 +29,14 @@ readonly class IssueHealthInvoiceAction
         private DianHealthInvoiceClientInterface $dianClient,
         private ColombianBusinessCalendar $calendar,
         private RecordAuditLogAction $auditLog,
+        private RipsChargeCalculator $charges,
     ) {}
 
     public function handle(
         ClinicalEncounter $encounter,
         User $actor,
         ?float $overrideSubtotal = null,
+        ?string $userTypeCode = null,
     ): HealthInvoice {
         $tenant = $this->tenantContext->get();
 
@@ -40,9 +44,9 @@ readonly class IssueHealthInvoiceAction
             throw new RuntimeException('No hay clínica activa válida para emitir FEV-Salud.');
         }
 
-        return DB::transaction(function () use ($tenant, $encounter, $actor, $overrideSubtotal): HealthInvoice {
+        return DB::transaction(function () use ($tenant, $encounter, $actor, $overrideSubtotal, $userTypeCode): HealthInvoice {
             $lockedEncounter = ClinicalEncounter::query()
-                ->with(['payerContract', 'procedures', 'appointment'])
+                ->with(['patient', 'payerContract', 'procedures', 'evolution', 'appointment'])
                 ->lockForUpdate()
                 ->findOrFail($encounter->id);
 
@@ -83,10 +87,8 @@ readonly class IssueHealthInvoiceAction
 
             $invoiceNumber = sprintf('%s%05d', $prefix, $nextSeq);
 
-            $proceduresTotal = (float) $lockedEncounter->procedures->sum(
-                static fn ($proc): float => (float) ($proc->unit_value ?? 0) * $proc->quantity,
-            );
-            $subtotal = $overrideSubtotal ?? $proceduresTotal;
+            $registeredTotal = $this->charges->registeredTotal($lockedEncounter);
+            $subtotal = $overrideSubtotal ?? $registeredTotal;
 
             if ($subtotal <= 0.0) {
                 throw ValidationException::withMessages([
@@ -94,8 +96,25 @@ readonly class IssueHealthInvoiceAction
                 ]);
             }
 
+            // En pago por evento cada servicio debe tener valor (RVC034): la factura cubre también los CUPS sin tarifa.
+            if (
+                RipsReference::reportsValues($lockedEncounter)
+                && $this->charges->hasUnpricedProcedures($lockedEncounter)
+                && $subtotal <= $registeredTotal
+            ) {
+                throw ValidationException::withMessages([
+                    'invoice_subtotal' => sprintf(
+                        'Hay CUPS sin tarifa en la atención. Indique el valor total a facturar; debe ser mayor a $%s, que es lo ya registrado.',
+                        number_format($registeredTotal, 0, ',', '.'),
+                    ),
+                ]);
+            }
+
             $appointment = $lockedEncounter->appointment;
-            $copay = $appointment !== null ? (float) $appointment->copay_amount : 0.0;
+            $collected = $appointment !== null ? (float) $appointment->copay_amount : 0.0;
+            // Sin pago moderador aplicable (particular, SOAT, ARL), lo recaudado es abono a la factura, no copago.
+            $hasModeratorPayment = RipsReference::moderatorConcept($userTypeCode ?? RipsReference::userType($lockedEncounter)) !== RipsReference::CONCEPT_NOT_APPLICABLE;
+            $copay = $hasModeratorPayment ? $collected : 0.0;
             $total = $subtotal;
 
             $timezone = $tenant->timezone !== '' ? $tenant->timezone : (string) config('clinica.display_timezone', 'America/Bogota');
@@ -115,7 +134,7 @@ readonly class IssueHealthInvoiceAction
                 'subtotal_amount' => number_format($subtotal, 2, '.', ''),
                 'copay_amount' => number_format($copay, 2, '.', ''),
                 'total_amount' => number_format($total, 2, '.', ''),
-                'paid_amount' => number_format($copay, 2, '.', ''),
+                'paid_amount' => number_format($collected, 2, '.', ''),
                 'issued_at' => $issuedAt,
                 'due_radication_date' => $dueDate->toDateString(),
             ]);

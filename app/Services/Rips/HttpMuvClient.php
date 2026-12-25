@@ -78,7 +78,7 @@ readonly class HttpMuvClient implements MuvClientInterface
 
                 $errors[] = [
                     'rule_code' => (string) ($item['rule_code'] ?? $item['Codigo'] ?? 'MUV001'),
-                    'severity' => (string) ($item['severity'] ?? 'error'),
+                    'severity' => $this->severity($item),
                     'field_path' => (string) ($item['field_path'] ?? $item['PathFuente'] ?? 'usuarios'),
                     'muv_message' => (string) ($item['muv_message'] ?? $item['Descripcion'] ?? 'Regla rechazada por MUV.'),
                 ];
@@ -92,6 +92,24 @@ readonly class HttpMuvClient implements MuvClientInterface
             errors: $errors,
             ackPayloadJson: $response->body(),
         );
+    }
+
+    /**
+     * El MUV clasifica cada resultado como RECHAZO (bloquea) o NOTIFICACION (informa).
+     *
+     * @param  array<array-key, mixed>  $item
+     */
+    private function severity(array $item): string
+    {
+        $value = $item['severity'] ?? null;
+
+        if (is_string($value) && $value !== '') {
+            return strtolower($value);
+        }
+
+        $class = $item['Clase'] ?? $item['clase'] ?? '';
+
+        return is_string($class) && str_starts_with(strtoupper(trim($class)), 'NOTIFICACI') ? 'warning' : 'error';
     }
 
     private function submitToSisproDocker(

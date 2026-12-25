@@ -39,6 +39,8 @@ use LogicException;
  * @property string|null $location_unit
  * @property string $attention_purpose_code
  * @property string $external_cause_code
+ * @property string|null $user_type_code
+ * @property bool $disability_issued
  * @property string $modality_code
  * @property string|null $authorization_number
  * @property string|null $siras_registration_number
@@ -65,6 +67,8 @@ use LogicException;
     'location_unit',
     'attention_purpose_code',
     'external_cause_code',
+    'user_type_code',
+    'disability_issued',
     'modality_code',
     'authorization_number',
     'siras_registration_number',
@@ -81,6 +85,13 @@ class ClinicalEncounter extends Model
 
     /** @use HasFactory<ClinicalEncounterFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'disability_issued' => false,
+    ];
 
     protected static function booted(): void
     {
@@ -112,6 +123,7 @@ class ClinicalEncounter extends Model
             'encounter_type' => EncounterType::class,
             'triage_level' => 'integer',
             'dispensing_amount' => 'decimal:2',
+            'disability_issued' => 'boolean',
             'status' => EncounterStatus::class,
             'opened_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',

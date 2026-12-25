@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $document_number
  * @property string $rethus_number
  * @property string $specialty
+ * @property string|null $service_code
  * @property ProfessionalContractType $contract_type
  * @property string|null $fee_percentage
  * @property string|null $fixed_visit_fee
@@ -40,6 +41,7 @@ use Illuminate\Support\Carbon;
     'document_number',
     'rethus_number',
     'specialty',
+    'service_code',
     'contract_type',
     'fee_percentage',
     'fixed_visit_fee',

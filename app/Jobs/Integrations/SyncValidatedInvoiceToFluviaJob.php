@@ -148,7 +148,8 @@ class SyncValidatedInvoiceToFluviaJob implements ShouldQueue
                 }
 
                 $subtotal = (float) $invoice->subtotal_amount;
-                $copay = (float) $invoice->copay_amount;
+                // Un particular no tiene pago moderador, pero lo que ya pagó en caja también descuenta la cartera.
+                $copay = (float) $invoice->copay_amount > 0.0 ? (float) $invoice->copay_amount : (float) $invoice->paid_amount;
                 $receivable = max(0.0, $subtotal - $copay);
 
                 $result = $fluviaClient->syncValidatedInvoice(

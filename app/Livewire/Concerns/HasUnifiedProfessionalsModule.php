@@ -17,6 +17,7 @@ use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
 use App\Services\Tenancy\TenantFeatureService;
+use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,6 +50,12 @@ trait HasUnifiedProfessionalsModule
     public string $email = '';
 
     public string $password = '';
+
+    public string $professional_document_type = 'CC';
+
+    public string $professional_document_number = '';
+
+    public string $service_code = '';
 
     public string $rethus_number = '';
 
@@ -202,6 +209,9 @@ trait HasUnifiedProfessionalsModule
             'name',
             'email',
             'password',
+            'professional_document_type',
+            'professional_document_number',
+            'service_code',
             'rethus_number',
             'specialty',
             'fee_percentage',
@@ -230,6 +240,9 @@ trait HasUnifiedProfessionalsModule
         $this->name = $professional->user->name ?? '';
         $this->email = $professional->user->email ?? '';
         $this->password = '';
+        $this->professional_document_type = $professional->document_type ?? 'CC';
+        $this->professional_document_number = $professional->document_number ?? '';
+        $this->service_code = $professional->service_code ?? '';
         $this->rethus_number = $professional->rethus_number;
         $this->specialty = $professional->specialty;
         $this->contract_type = $professional->contract_type->value;
@@ -259,6 +272,9 @@ trait HasUnifiedProfessionalsModule
         }
 
         $rules = [
+            'professional_document_type' => ['required', Rule::in(RipsReference::table('professional_document_types'))],
+            'professional_document_number' => ['nullable', 'regex:/^[A-Za-z0-9]{4,20}$/'],
+            'service_code' => ['nullable', Rule::in(array_keys(RipsReference::table('services')))],
             'rethus_number' => ['required', 'string', 'max:64'],
             'specialty' => ['required', 'string', 'max:120'],
             'contract_type' => ['required', Rule::enum(ProfessionalContractType::class)],
@@ -299,6 +315,9 @@ trait HasUnifiedProfessionalsModule
             'name' => $validated['name'] ?? '',
             'email' => $validated['email'] ?? '',
             'password' => $validated['password'] ?? null,
+            'document_type' => $validated['professional_document_type'],
+            'document_number' => $validated['professional_document_number'] ?? null,
+            'service_code' => $validated['service_code'] ?? null,
             'rethus_number' => $validated['rethus_number'],
             'specialty' => $validated['specialty'],
             'contract_type' => $validated['contract_type'],
@@ -318,6 +337,9 @@ trait HasUnifiedProfessionalsModule
             'name',
             'email',
             'password',
+            'professional_document_type',
+            'professional_document_number',
+            'service_code',
             'rethus_number',
             'specialty',
             'fee_percentage',

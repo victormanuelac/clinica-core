@@ -16,8 +16,8 @@ enum RipsOperationType: string
     {
         return match ($this) {
             self::FevRips => 'FEV + RIPS',
-            self::RipsSinFactura => 'RIPS sin factura',
-            self::NotaAjuste => 'Nota de ajuste (RS)',
+            self::RipsSinFactura => 'RIPS sin factura (RS)',
+            self::NotaAjuste => 'Nota de ajuste (NA)',
             self::NotaCredito => 'Nota crédito (NC)',
             self::NotaDebito => 'Nota débito (ND)',
         };
@@ -26,8 +26,9 @@ enum RipsOperationType: string
     public function tipoNotaCode(): ?string
     {
         return match ($this) {
-            self::FevRips, self::RipsSinFactura => null,
-            self::NotaAjuste => 'RS',
+            self::FevRips => null,
+            self::RipsSinFactura => 'RS',
+            self::NotaAjuste => 'NA',
             self::NotaCredito => 'NC',
             self::NotaDebito => 'ND',
         };

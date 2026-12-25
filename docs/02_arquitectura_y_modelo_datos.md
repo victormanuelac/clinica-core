@@ -160,6 +160,7 @@ erDiagram
         string document_number
         string rethus_number
         string specialty
+        string service_code "nullable, REPS"
         enum contract_type "staff | visiting_specialist"
         decimal fee_percentage
         decimal fixed_visit_fee
@@ -208,6 +209,8 @@ erDiagram
         string vida_code
         text allergies_encrypted
         string fluvia_third_party_id
+        string residence_country_code
+        string origin_country_code "nullable"
     }
 
     APPOINTMENT {
@@ -235,6 +238,8 @@ erDiagram
         string location_unit "nullable"
         string attention_purpose_code
         string external_cause_code
+        string user_type_code "nullable"
+        boolean disability_issued
         string modality_code
         enum status "open | closed_signed"
         timestamp closed_at

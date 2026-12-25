@@ -36,7 +36,7 @@
         <x-stark-card>
             <p class="text-xs font-semibold text-stark-muted">Rechazadas por MUV</p>
             <p class="mt-1 font-display text-2xl font-bold tabular-nums text-stark-danger">{{ $this->kpis['rejected'] }}</p>
-            <p class="mt-2 text-xs text-stark-muted">Con guía de corrección y Nota RS</p>
+            <p class="mt-2 text-xs text-stark-muted">Con guía de corrección y Nota de Ajuste</p>
         </x-stark-card>
 
         <x-stark-card>
@@ -61,7 +61,7 @@
                 </div>
             </x-slot:header>
 
-            <form wire:submit="generatePrevalidation" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <form wire:submit="generatePrevalidation" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <x-stark-select name="encounter_id" wire:model="encounter_id" label="Atención clínica" required>
                     <option value="">Seleccione una atención</option>
                     @foreach ($this->encounters as $encounter)
@@ -74,12 +74,21 @@
                 <x-stark-select name="operation_type" wire:model="operation_type" label="Escenario RIPS" required>
                     <option value="fev_rips">FEV + RIPS (Emite XML DIAN)</option>
                     <option value="rips_sin_factura">RIPS sin factura</option>
-                    <option value="nota_ajuste">Nota de ajuste (RS)</option>
+                    <option value="nota_ajuste">Nota de ajuste (NA)</option>
                 </x-stark-select>
 
-                <x-stark-input name="note_number" wire:model="note_number" label="Número de nota (si aplica)" placeholder="RS-00001" />
+                <x-stark-input name="note_number" wire:model="note_number" label="Número de nota (si aplica)" placeholder="Automático" />
 
                 <x-stark-input name="invoice_subtotal" type="number" min="1" step="0.01" wire:model="invoice_subtotal" label="Valor a facturar si falta tarifa (COP)" />
+
+                <x-stark-select name="user_type_code" wire:model="user_type_code" label="Tipo de usuario (opcional)">
+                    <option value="">El de la atención</option>
+                    @foreach (\App\Support\Rips\RipsReference::options('user_types') as $code => $name)
+                        <option value="{{ $code }}">{{ $code }} · {{ $name }}</option>
+                    @endforeach
+                </x-stark-select>
+
+                <x-stark-input name="siras_registration_number" wire:model="siras_registration_number" label="Registro SIRAS (SOAT)" />
 
                 <div class="flex items-end justify-end">
                     <x-stark-button type="submit" variant="brand" data-test="generate-rips-btn">
@@ -188,7 +197,7 @@
                                                 wire:click="inspectTransmissionErrors({{ $transmission->id }})"
                                                 data-test="inspect-errors-{{ $transmission->id }}"
                                             >
-                                                Ver errores / RS
+                                                Ver errores / Nota
                                             </x-stark-button>
                                             <x-stark-button
                                                 type="button"
@@ -352,7 +361,7 @@
         </div>
     </x-stark-card>
 
-    <x-stark-modal name="muv-error-modal" title="Detalle de rechazo MUV y Nota de Ajuste RS" maxWidth="xl">
+    <x-stark-modal name="muv-error-modal" title="Detalle de rechazo MUV y Nota de Ajuste" maxWidth="xl">
         @if ($this->selectedTransmission !== null)
             @php
                 $selected = $this->selectedTransmission;
@@ -366,7 +375,7 @@
                         · Escenario: {{ $selected->operation_type->label() }}
                     </p>
                     <p class="mt-1 text-stark-muted">
-                        Para errores clínicos o de codificación, la Nota de Ajuste RIPS (tipo <span class="font-mono font-bold">RS</span>) corrige el JSON y reenvía al MUV sin anular la factura electrónica DIAN.
+                        Para errores clínicos o de codificación, la Nota de Ajuste RIPS (tipo <span class="font-mono font-bold">NA</span>) corrige el JSON y reenvía al MUV sin anular la factura electrónica DIAN.
                     </p>
                 </div>
 
@@ -389,13 +398,12 @@
                 @can('update', $selected)
                     <div class="space-y-3 rounded-sm border-2 border-stark-border bg-stark-surface2/70 p-3">
                         <p class="font-display text-xs font-bold text-stark-dark">
-                            Correcciones para Nota de Ajuste RS (sin alterar la HCE cerrada ni la factura DIAN)
+                            Correcciones para Nota de Ajuste (sin alterar la HCE cerrada ni la factura DIAN)
                         </p>
                         <div class="grid gap-3 sm:grid-cols-2">
                             <x-stark-input name="rsCie11Code" wire:model="rsCie11Code" label="Código CIE-11 (opcional)" placeholder="BA00" />
                             <x-stark-input name="rsCie11Name" wire:model="rsCie11Name" label="Nombre CIE-11 (opcional)" placeholder="Hipertensión esencial" />
                             <x-stark-input name="rsCupsCode" wire:model="rsCupsCode" label="Código CUPS principal (opcional)" placeholder="890201" />
-                            <x-stark-input name="rsCucon" wire:model="rsCucon" label="Código CUCON (opcional)" placeholder="CUCON-SIIFA-2026-00491" />
                             <x-stark-input name="rsSiras" wire:model="rsSiras" label="Registro SIRAS (opcional)" placeholder="SIRAS-2026-0001" />
                             <x-stark-input name="rsAuthorization" wire:model="rsAuthorization" label="Número de autorización (opcional)" placeholder="AUT-2026-88412" />
                         </div>
@@ -417,7 +425,7 @@
                             wire:click="issueAdjustmentNote"
                             data-test="issue-rs-note-btn"
                         >
-                            Emitir Nota de Ajuste (RS) y reenviar
+                            Emitir Nota de Ajuste (NA) y reenviar
                         </x-stark-button>
                     @endcan
                 </div>
