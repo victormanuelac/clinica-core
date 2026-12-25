@@ -5,25 +5,31 @@ declare(strict_types=1);
 namespace App\Actions\Appointments;
 
 use App\Actions\Audit\RecordAuditLogAction;
+use App\Contracts\Integrations\GoogleCalendarClientInterface;
 use App\Enums\AppointmentStatus;
 use App\Enums\AuditAction;
 use App\Jobs\Appointments\SyncAppointmentToGoogleCalendarJob;
 use App\Models\Appointment;
+use App\Models\CalendarSync;
 use App\Models\ClinicScheduleSetting;
 use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
+use App\Services\Appointments\AgendaCalendarDataService;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 readonly class RescheduleAppointmentAction
 {
     public function __construct(
         private TenantContext $tenantContext,
         private RecordAuditLogAction $auditLog,
+        private AgendaCalendarDataService $calendarData,
+        private GoogleCalendarClientInterface $googleCalendar,
     ) {}
 
     /**
@@ -42,8 +48,10 @@ readonly class RescheduleAppointmentAction
             throw new RuntimeException('No hay clínica activa válida para reprogramar la cita.');
         }
 
-        $startsAt = CarbonImmutable::parse($data['starts_at'], $tenant->timezone)->utc();
-        $endsAt = CarbonImmutable::parse($data['ends_at'], $tenant->timezone)->utc();
+        $localStart = CarbonImmutable::parse($data['starts_at'], $tenant->timezone);
+        $localEnd = CarbonImmutable::parse($data['ends_at'], $tenant->timezone);
+        $startsAt = $localStart->utc();
+        $endsAt = $localEnd->utc();
 
         if ($endsAt->lessThanOrEqualTo($startsAt)) {
             throw ValidationException::withMessages([
@@ -51,7 +59,48 @@ readonly class RescheduleAppointmentAction
             ]);
         }
 
-        return DB::transaction(function () use ($appointment, $data, $actor, $tenant, $startsAt, $endsAt): Appointment {
+        $preTargetProfessionalId = ($data['professional_id'] ?? null) !== null
+            ? (int) $data['professional_id']
+            : $appointment->professional_id;
+
+        $preProfessional = Professional::query()
+            ->with('calendarSync')
+            ->active()
+            ->find($preTargetProfessionalId);
+
+        $calendarSync = $preProfessional?->calendarSync;
+
+        // Verificar Google Calendar freeBusy ANTES de abrir DB::transaction() para no retener locks durante llamadas HTTP.
+        if ($preProfessional instanceof Professional && $calendarSync instanceof CalendarSync && $calendarSync->canSync()) {
+            try {
+                $busyIntervals = $this->googleCalendar->fetchBusyIntervals(
+                    $calendarSync,
+                    $startsAt->toIso8601String(),
+                    $endsAt->toIso8601String(),
+                );
+
+                foreach ($busyIntervals as $interval) {
+                    $busyStart = CarbonImmutable::parse($interval['start'])->utc();
+                    $busyEnd = CarbonImmutable::parse($interval['end'])->utc();
+
+                    $matchesCurrentSlot = $appointment->professional_id === $preProfessional->id
+                        && abs($busyStart->diffInSeconds($appointment->starts_at, false)) <= 60
+                        && abs($busyEnd->diffInSeconds($appointment->ends_at, false)) <= 60;
+
+                    if (! $matchesCurrentSlot && $busyStart->lt($endsAt) && $busyEnd->gt($startsAt)) {
+                        throw ValidationException::withMessages([
+                            'starts_at' => 'El profesional tiene un bloqueo ocupado en Google Calendar en ese horario.',
+                        ]);
+                    }
+                }
+            } catch (ValidationException $validationException) {
+                throw $validationException;
+            } catch (Throwable) {
+                // Degradación controlada si Google Calendar falla temporalmente.
+            }
+        }
+
+        return DB::transaction(function () use ($appointment, $data, $actor, $tenant, $localStart, $localEnd, $startsAt, $endsAt): Appointment {
             $locked = Appointment::query()->lockForUpdate()->findOrFail($appointment->id);
 
             if (in_array($locked->status, [AppointmentStatus::Completed, AppointmentStatus::Cancelled], true)) {
@@ -65,6 +114,7 @@ readonly class RescheduleAppointmentAction
                 : $locked->professional_id;
 
             $professional = Professional::query()
+                ->with('calendarSync')
                 ->active()
                 ->lockForUpdate()
                 ->findOrFail($targetProfessionalId);
@@ -81,13 +131,46 @@ readonly class RescheduleAppointmentAction
                         ]);
                     }
 
-                    $localDateStr = $startsAt->setTimezone($tenant->timezone)->toDateString();
+                    $localDate = $localStart->startOfDay();
+                    $localDateStr = $localDate->toDateString();
                     $startDateStr = $schedule->start_date->toDateString();
                     $endDateStr = ($schedule->end_date ?? $schedule->start_date)->toDateString();
 
                     if ($localDateStr < $startDateStr || $localDateStr > $endDateStr) {
                         throw ValidationException::withMessages([
                             'starts_at' => 'La nueva fecha queda por fuera del rango autorizado para la jornada del especialista visitante.',
+                        ]);
+                    }
+
+                    if (! $this->calendarData->scheduleAppliesToDate($schedule, $localDate)) {
+                        throw ValidationException::withMessages([
+                            'starts_at' => 'La nueva fecha no corresponde a la recurrencia autorizada de la jornada del especialista visitante.',
+                        ]);
+                    }
+
+                    $scheduleStartHm = substr((string) $schedule->start_time, 0, 5);
+                    $scheduleEndHm = substr((string) $schedule->end_time, 0, 5);
+
+                    if ($localStart->format('H:i') < $scheduleStartHm || $localEnd->format('H:i') > $scheduleEndHm) {
+                        throw ValidationException::withMessages([
+                            'starts_at' => 'El nuevo horario queda fuera de la franja autorizada para la jornada del especialista visitante.',
+                        ]);
+                    }
+
+                    $occupied = Appointment::query()
+                        ->where('visit_schedule_id', $schedule->id)
+                        ->active()
+                        ->where('id', '!=', $locked->id)
+                        ->whereBetween('starts_at', [
+                            $localDate->startOfDay()->utc(),
+                            $localDate->endOfDay()->utc(),
+                        ])
+                        ->lockForUpdate()
+                        ->count();
+
+                    if ($occupied >= $schedule->max_slots) {
+                        throw ValidationException::withMessages([
+                            'starts_at' => 'No quedan cupos disponibles en la fecha seleccionada de esta jornada de especialista visitante.',
                         ]);
                     }
                 }

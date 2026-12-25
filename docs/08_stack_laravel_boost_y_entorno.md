@@ -4,14 +4,14 @@
 
 | Capa | Tecnología | Rol en el Proyecto |
 | :--- | :--- | :--- |
-| **Backend** | PHP 8.4+ / Laravel (versión estable actual del proyecto) | Núcleo clínico multi-tenant, API BFF hacia integraciones y motor de reglas. |
+| **Backend** | PHP 8.3+ (`composer.json`) · PHP 8.5 en Docker y CI / Laravel 13 | Núcleo clínico multi-tenant, API BFF hacia integraciones y motor de reglas. |
 | **Base de Datos** | MySQL 8.4 LTS (InnoDB, `utf8mb4_unicode_ci`) | Almacenamiento transaccional de HCE, agenda, catálogos y trazabilidad RIPS/MUV. |
 | **Frontend** | Livewire + Blade + `livewire/blaze` + Alpine.js + Tailwind CSS 4 (Sistema **Stark Sand**) | Interfaz clínica reactiva en modo claro único de alto contraste (`docs/09_sistema_diseno_stark_sand.md`), curva de aprendizaje corta y mínima latencia. |
 | **Autorización (RBAC)** | `spatie/laravel-permission` (`teams => true`) | Roles y permisos aislados por `tenant_id` (soporta especialistas visitantes en múltiples clínicas). |
 | **Colas y Caché** | Redis 7 + Laravel Horizon | Procesamiento asíncrono de MUV (Res. 948/2026), Google Calendar, IHCE/RDA y sincronización con Fluvia. |
-| **Calidad y Testing** | Pest + Larastan (nivel máximo) + Laravel Pint | Pruebas Feature, Unit y Architecture Tests; cobertura mínima objetivo: 80%. |
+| **Calidad y Testing** | Pest 5 + Larastan (nivel 7) + Laravel Pint + `unslop` | Pruebas Feature, Unit y Architecture Tests (`tests/Feature/ArchTest.php`). |
 | **Asistencia IA (Solo Dev)** | `laravel/boost` + `spatie/boost-spatie-guidelines` | Servidor MCP local, búsqueda documental exacta por versión y guías versionadas en `.ai/guidelines/`. |
-| **Observabilidad** | Structured Logging (JSON sin PHI/PII) + OpenTelemetry → Zabbix + Grafana | Métricas de rendimiento, alertas de colas fallidas y latencia hacia DIAN/MUV/Fluvia. |
+| **Observabilidad** | Structured Logging (JSON sin PHI/PII vía `json_secure`) · OpenTelemetry / Zabbix / Grafana (`🔭` plan futuro) | Bitácora técnica sin PHI activa hoy; exportación OpenTelemetry hacia Zabbix + Grafana diferida a despliegue productivo de escala. |
 
 ## 2. Arquitectura del Código (Patrón de 5 Pasos)
 
@@ -23,11 +23,11 @@ Todo módulo funcional debe seguir estrictamente esta estructura:
 2. **Business Logic (`app/Actions/<Dominio>`):**
    - Clases invocables con responsabilidad única (`CloseClinicalEncounterAction`, `ScheduleSpecialistVisitAction`, `SubmitRipsToMuvAction`).
    - Toda operación financiera, de consecutivo o de cierre de HCE corre dentro de `DB::transaction()`.
-3. **Entry Point (`app/Http/Controllers`, `app/Livewire`):**
-   - Controladores y componentes Livewire delgados (*thin*): validan entrada (`FormRequest` o reglas estrictas), autorizan vía `Policy` y delegan a una `Action`.
+3. **Entry Point (`app/Http/Controllers`, `resources/views/pages/`):**
+   - Controladores y componentes Livewire 4 MFC delgados (*thin*): validan entrada con reglas estrictas, autorizan vía `Policy` y delegan a una `Action` `readonly`.
 4. **Integraciones (`app/Services/Integrations`):**
    - Adaptadores detrás de contratos (`FluviaClientInterface`, `MuvClientInterface`, `GoogleCalendarClientInterface`) para permitir pruebas con *fakes* en Pest sin golpear APIs externas.
-5. **Verification (`tests/Feature`, `tests/Unit`, `tests/ArchTest.php`):**
+5. **Verification (`tests/Feature`, `tests/Unit`, `tests/Feature/ArchTest.php`):**
    - Ninguna historia de usuario del MVP (`docs/07_planificacion_mvp_y_backlog.md`) se considera terminada sin tests en verde, `pint --test` y `larastan` limpios.
 
 ## 3. Estructura Real de Directorios (`app/` y `resources/views/pages/`)
@@ -61,7 +61,7 @@ app/
 │                          # SecurityHeaders, EnsureLandlordUser, EnsureLandlordTwoFactorConfirmed, EnsureTenantFeatureEnabled
 ├── Jobs/                  # Jobs idempotentes en colas Redis/Horizon (clínicos, Landlord SaaS y alertas Support S5)
 ├── Livewire/Concerns/     # Traits compartidos de módulos MFC (HasUnifiedProfessionalsModule)
-├── Models/                # 46 modelos (27 con BelongsToTenant + 19 globales/Landlord/Soporte)
+├── Models/                # 44 modelos Eloquent reales (26 con BelongsToTenant + 18 globales/Landlord/Soporte; más Concerns/ y Scopes/)
 ├── Notifications/         # Alertas diarias semáforo 22 días hábiles sin PHI + Soporte sin cuerpo + verificación sensible AdminIps
 ├── Policies/              # 15 Policies (13 multi-tenant clínicas/soporte + 2 Landlord: TenantPolicy, SaasPlanPolicy)
 ├── Services/              # Servicios clínicos (Agenda, PDF, RIPS/MUV, Fluvia/Google) + Services/Landlord/, Services/Tenancy/, Services/Support/

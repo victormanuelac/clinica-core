@@ -85,11 +85,8 @@ readonly class SupportChannelAlertDispatcher
 
     private function tenantSupportUrl(?Tenant $tenant, string $ticketNumber): string
     {
-        $baseDomain = (string) config('tenancy.base_domain', 'localhost');
-        $scheme = str_starts_with((string) config('app.url', 'http://localhost'), 'https://') ? 'https' : 'http';
-
         return $tenant instanceof Tenant
-            ? sprintf('%s://%s.%s/soporte?ticket=%s', $scheme, $tenant->subdomain, $baseDomain, $ticketNumber)
+            ? sprintf('%s/soporte?ticket=%s', rtrim($tenant->portalUrl(), '/'), $ticketNumber)
             : rtrim((string) config('app.url', 'http://localhost'), '/').'/soporte';
     }
 }

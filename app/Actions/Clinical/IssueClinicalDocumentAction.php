@@ -65,6 +65,9 @@ readonly class IssueClinicalDocumentAction
                 'issued_at' => $issuedAt->toIso8601String(),
             ], JSON_THROW_ON_ERROR));
 
+            $ttlDays = config('clinica.documents.token_ttl_days');
+            $expiresAt = is_int($ttlDays) && $ttlDays > 0 ? $issuedAt->addDays($ttlDays) : null;
+
             $token = ClinicalDocumentToken::query()->create([
                 'tenant_id' => $tenant->id,
                 'token' => Str::random(40),
@@ -76,6 +79,7 @@ readonly class IssueClinicalDocumentAction
                 'professional_rethus' => $rethus,
                 'document_hash_sha256' => $docHash,
                 'issued_at' => $issuedAt,
+                'expires_at' => $expiresAt,
             ]);
 
             $this->auditLog->handle(

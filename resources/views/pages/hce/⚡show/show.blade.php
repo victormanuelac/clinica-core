@@ -351,18 +351,45 @@
 
                         <div class="space-y-2">
                             @forelse ($diagnoses as $idx => $dx)
-                                <div wire:key="dx-{{ $idx }}" class="flex items-center justify-between gap-2 rounded-sm border-2 border-stark-dark bg-stark-surface2 px-3 py-2 text-xs">
-                                    <div>
-                                        <span class="font-mono font-bold tabular-nums text-stark-dark">{{ strtoupper($dx['system']) }} {{ $dx['code'] }}</span>
-                                        <span class="mx-1 text-stark-border">·</span>
-                                        <span class="font-medium text-stark-text">{{ $dx['description'] }}</span>
-                                        <span class="ml-1 text-stark-muted">({{ $dx['diagnosis_role'] }})</span>
+                                <div wire:key="dx-{{ $idx }}" class="space-y-2 rounded-sm border-2 border-stark-dark bg-stark-surface2 px-3 py-2 text-xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div>
+                                            <span class="font-mono font-bold tabular-nums text-stark-dark">{{ strtoupper($dx['system']) }} {{ $dx['code'] }}</span>
+                                            <span class="mx-1 text-stark-border">·</span>
+                                            <span class="font-medium text-stark-text">{{ $dx['description'] }}</span>
+                                        </div>
+                                        @if (! $isLocked)
+                                            <x-stark-button type="button" variant="danger" size="sm" wire:click="removeDiagnosis({{ $idx }})">
+                                                Quitar
+                                            </x-stark-button>
+                                        @endif
                                     </div>
-                                    @if (! $isLocked)
-                                        <x-stark-button type="button" variant="danger" size="sm" wire:click="removeDiagnosis({{ $idx }})">
-                                            Quitar
-                                        </x-stark-button>
-                                    @endif
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <select
+                                            aria-label="Rol del diagnóstico {{ $dx['code'] }}"
+                                            wire:change="updateDiagnosisMeta({{ $idx }}, 'diagnosis_role', $event.target.value)"
+                                            @disabled($isLocked)
+                                            class="w-full rounded-sm border border-stark-border bg-stark-surface px-2 py-1 text-xs text-stark-text"
+                                        >
+                                            @foreach (\App\Enums\DiagnosisRole::cases() as $roleCase)
+                                                <option value="{{ $roleCase->value }}" @selected($dx['diagnosis_role'] === $roleCase->value)>
+                                                    {{ $roleCase->label() }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <select
+                                            aria-label="Tipo de confirmación {{ $dx['code'] }}"
+                                            wire:change="updateDiagnosisMeta({{ $idx }}, 'confirmation_type', $event.target.value)"
+                                            @disabled($isLocked)
+                                            class="w-full rounded-sm border border-stark-border bg-stark-surface px-2 py-1 text-xs text-stark-text"
+                                        >
+                                            @foreach (\App\Enums\DiagnosisConfirmationType::cases() as $confCase)
+                                                <option value="{{ $confCase->value }}" @selected($dx['confirmation_type'] === $confCase->value)>
+                                                    {{ $confCase->value }} · {{ $confCase->label() }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                 </div>
                             @empty
                                 <p class="text-xs text-stark-muted">Aún no se han asociado diagnósticos CIE-10/CIE-11 (obligatorio al menos 1 para firmar).</p>
@@ -444,22 +471,48 @@
                         @endif
 
                         @foreach ($procedures as $idx => $proc)
-                            <div wire:key="proc-{{ $idx }}" class="flex items-center justify-between gap-2 rounded-sm border-2 border-stark-dark bg-stark-surface2 px-3 py-2 text-xs">
-                                <div>
-                                    <span class="font-mono font-bold tabular-nums text-stark-brand">{{ $proc['cups_code'] }}</span>
-                                    <span class="mx-1 text-stark-border">·</span>
-                                    <span class="text-stark-text">{{ $proc['description'] }}</span>
-                                    @if ($proc['unit_value'] !== null && $proc['unit_value'] !== '')
-                                        <span class="ml-1 font-mono font-semibold tabular-nums text-stark-dark">
-                                            ($ {{ number_format((float) $proc['unit_value'], 0, ',', '.') }})
-                                        </span>
+                            <div wire:key="proc-{{ $idx }}" class="space-y-2 rounded-sm border-2 border-stark-dark bg-stark-surface2 px-3 py-2 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <span class="font-mono font-bold tabular-nums text-stark-brand">{{ $proc['cups_code'] }}</span>
+                                        <span class="mx-1 text-stark-border">·</span>
+                                        <span class="text-stark-text">{{ $proc['description'] }}</span>
+                                    </div>
+                                    @if (! $isLocked)
+                                        <x-stark-button type="button" variant="danger" size="sm" wire:click="removeProcedure({{ $idx }})">
+                                            Quitar
+                                        </x-stark-button>
                                     @endif
                                 </div>
-                                @if (! $isLocked)
-                                    <x-stark-button type="button" variant="danger" size="sm" wire:click="removeProcedure({{ $idx }})">
-                                        Quitar
-                                    </x-stark-button>
-                                @endif
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <label class="flex items-center gap-1.5 text-[11px] font-medium text-stark-muted">
+                                        <span>Cant.:</span>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="99"
+                                            value="{{ $proc['quantity'] }}"
+                                            wire:change="updateProcedureMeta({{ $idx }}, 'quantity', $event.target.value)"
+                                            @disabled($isLocked)
+                                            aria-label="Cantidad CUPS {{ $proc['cups_code'] }}"
+                                            class="w-20 rounded-sm border border-stark-border bg-stark-surface px-2 py-1 font-mono text-xs tabular-nums text-stark-dark"
+                                        />
+                                    </label>
+                                    <label class="flex items-center gap-1.5 text-[11px] font-medium text-stark-muted">
+                                        <span>Valor COP:</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="100"
+                                            value="{{ $proc['unit_value'] ?? '' }}"
+                                            wire:change="updateProcedureMeta({{ $idx }}, 'unit_value', $event.target.value)"
+                                            @disabled($isLocked)
+                                            placeholder="Tarifa"
+                                            aria-label="Valor unitario CUPS {{ $proc['cups_code'] }}"
+                                            class="w-28 rounded-sm border border-stark-border bg-stark-surface px-2 py-1 font-mono text-xs tabular-nums text-stark-dark"
+                                        />
+                                    </label>
+                                </div>
                             </div>
                         @endforeach
                     </div>
@@ -491,11 +544,35 @@
                                 Res. 1644/2026: La modalidad Teleorientación no permite prescripción de medicamentos.
                             </div>
                         @elseif (! $isLocked)
+                            <div class="space-y-2">
+                                <x-stark-input
+                                    name="medicationQuery"
+                                    wire:model.live.debounce.250ms="medicationQuery"
+                                    label="Buscar en catálogo CUM / IUM / DCI"
+                                    placeholder="Ej. Losartán, Metformina, 19934561-01"
+                                />
+                                @if ($this->matchingMedications->isNotEmpty())
+                                    <div class="divide-y divide-stark-border rounded-sm border-2 border-stark-dark bg-stark-surface">
+                                        @foreach ($this->matchingMedications as $medOption)
+                                            <button
+                                                type="button"
+                                                wire:click="selectMedication({{ $medOption->id }})"
+                                                class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-stark-surface2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
+                                            >
+                                                <span class="font-medium text-stark-text">{{ $medOption->dci_name }} {{ $medOption->concentration }}</span>
+                                                <span class="font-mono font-bold tabular-nums text-stark-dark">CUM {{ $medOption->cum_code }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                             <div class="grid gap-2 sm:grid-cols-2">
                                 <x-stark-input name="newMedication" wire:model="newMedication" label="Medicamento" placeholder="Losartán 50 mg" />
+                                <x-stark-input name="newCumCode" wire:model="newCumCode" label="Código CUM (opcional)" placeholder="19934561-01" />
                                 <x-stark-input name="newDosage" wire:model="newDosage" label="Dosis" placeholder="1 tableta" />
                                 <x-stark-input name="newFrequency" wire:model="newFrequency" label="Frecuencia" placeholder="Cada 12 horas" />
                                 <x-stark-input name="newDuration" wire:model="newDuration" label="Duración" placeholder="30 días" />
+                                <x-stark-input name="newTreatmentDays" type="number" min="1" max="365" wire:model="newTreatmentDays" label="Días tratamiento" />
                             </div>
                             <x-stark-button type="button" variant="secondary" size="sm" wire:click="addPrescription">
                                 Agregar medicamento
@@ -505,7 +582,12 @@
                         @foreach ($prescriptions as $idx => $item)
                             <div wire:key="rx-{{ $idx }}" class="flex items-center justify-between gap-2 rounded-sm border border-stark-border bg-stark-surface2 px-3 py-2 text-xs">
                                 <div>
-                                    <p class="font-bold text-stark-dark">{{ $item['medication'] }}</p>
+                                    <p class="font-bold text-stark-dark">
+                                        {{ $item['medication'] }}
+                                        @if (! empty($item['cum_code']))
+                                            <span class="ml-1 font-mono text-[11px] text-stark-alt">CUM {{ $item['cum_code'] }}</span>
+                                        @endif
+                                    </p>
                                     <p class="text-stark-muted">{{ $item['dosage'] }}, {{ $item['frequency'] }} ({{ $item['duration'] }})</p>
                                 </div>
                                 @if (! $isLocked)

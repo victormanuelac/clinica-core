@@ -27,14 +27,14 @@ if [ ! -f "${TLS_DIR}/origin.crt" ] || [ ! -f "${TLS_DIR}/origin.key" ]; then
 fi
 
 echo "1/5 Construyendo imágenes productivas (--no-dev + assets compilados)..."
-docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" build --pull app horizon nginx
+docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" build --pull app horizon scheduler nginx
 
 echo "2/5 Asegurando base de datos activa y generando respaldo cifrado previo..."
 docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" up -d --wait db redis
 COMPOSE_FILE="${COMPOSE_FILE}" bash docker/scripts/backup-db.sh
 
 echo "3/5 Aplicando migraciones incrementales (PROHIBIDO migrate:fresh)..."
-docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" up -d app horizon nginx
+docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" up -d app horizon scheduler nginx
 docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" exec -T -u appuser app php artisan down --retry=60 || true
 trap 'docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" exec -T -u appuser app php artisan up || true' EXIT
 docker compose -f "${COMPOSE_FILE}" -p "${PROJECT_NAME}" exec -T -u appuser app php artisan migrate --force

@@ -55,12 +55,11 @@ readonly class ProcessFluviaSaasWebhookAction
 
         $secret = $connection->webhook_secret_encrypted;
         $expectedTimestamped = hash_hmac('sha256', $timestampHeader.'.'.$rawBody, $secret);
-        $expectedRaw = hash_hmac('sha256', $rawBody, $secret);
         $provided = str_starts_with($signatureHeader, 'sha256=')
             ? substr($signatureHeader, 7)
             : $signatureHeader;
 
-        if (! hash_equals($expectedTimestamped, $provided) && ! hash_equals($expectedRaw, $provided)) {
+        if (! hash_equals($expectedTimestamped, $provided)) {
             throw new HttpException(401, 'Firma HMAC de webhook Fluvia SaaS inválida.');
         }
 

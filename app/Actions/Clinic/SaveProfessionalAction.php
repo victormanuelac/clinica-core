@@ -228,15 +228,23 @@ readonly class SaveProfessionalAction
 
             if ($email === '') {
                 throw ValidationException::withMessages([
-                    'email' => 'Ingrese el correo del profesional existente para vincularlo a esta clínica.',
+                    'email' => 'Ingrese el correo del especialista visitante existente para vincularlo a esta clínica.',
                 ]);
             }
 
             $user = User::query()->where('email', $email)->first();
 
-            if (! $user instanceof User) {
+            $isEligibleVisitingSpecialist = $user instanceof User
+                && ! $user->isLandlord()
+                && Professional::withoutGlobalScopes()
+                    ->where('user_id', $user->id)
+                    ->where('is_active', true)
+                    ->where('contract_type', ProfessionalContractType::VisitingSpecialist->value)
+                    ->exists();
+
+            if (! $user instanceof User || ! $isEligibleVisitingSpecialist) {
                 throw ValidationException::withMessages([
-                    'email' => 'No existe una cuenta registrada con ese correo en la plataforma.',
+                    'email' => 'No es posible vincular esa cuenta: verifique que corresponda a un especialista visitante activo habilitado en la plataforma.',
                 ]);
             }
 
@@ -244,7 +252,7 @@ readonly class SaveProfessionalAction
 
             if ($alreadyProfessional) {
                 throw ValidationException::withMessages([
-                    'email' => 'Este usuario ya tiene un perfil de profesional registrado en esta clínica.',
+                    'email' => 'No es posible vincular esa cuenta: verifique que corresponda a un especialista visitante activo habilitado en la plataforma.',
                 ]);
             }
 

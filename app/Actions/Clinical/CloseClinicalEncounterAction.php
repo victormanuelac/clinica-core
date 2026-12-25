@@ -5,34 +5,43 @@ declare(strict_types=1);
 namespace App\Actions\Clinical;
 
 use App\Actions\Audit\RecordAuditLogAction;
+use App\Actions\Rips\GenerateAndPrevalidateRipsAction;
 use App\Enums\AppointmentStatus;
 use App\Enums\AuditAction;
 use App\Enums\EncounterStatus;
+use App\Enums\RipsOperationType;
 use App\Models\Appointment;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalEvolution;
+use App\Models\RipsTransmission;
 use App\Models\User;
+use App\Services\Tenancy\TenantFeatureService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 readonly class CloseClinicalEncounterAction
 {
     public function __construct(
         private TenantContext $tenantContext,
         private RecordAuditLogAction $auditLog,
+        private GenerateAndPrevalidateRipsAction $ripsGenerator,
+        private TenantFeatureService $featureService,
     ) {}
 
     public function handle(ClinicalEncounter $encounter, User $actor): ClinicalEncounter
     {
-        $tenantId = $this->tenantContext->id();
+        $tenant = $this->tenantContext->get();
 
-        if ($tenantId === null || $encounter->tenant_id !== $tenantId) {
+        if ($tenant === null || $encounter->tenant_id !== $tenant->id) {
             throw new RuntimeException('No hay clínica activa válida para firmar y cerrar la atención.');
         }
 
-        return DB::transaction(function () use ($encounter, $actor, $tenantId): ClinicalEncounter {
+        $tenantId = $tenant->id;
+
+        $closedEncounter = DB::transaction(function () use ($encounter, $actor, $tenantId): ClinicalEncounter {
             $lockedEncounter = ClinicalEncounter::query()
                 ->with(['patient', 'professional', 'diagnoses', 'procedures'])
                 ->lockForUpdate()
@@ -145,6 +154,25 @@ readonly class CloseClinicalEncounterAction
                 'addenda.author',
             ]);
         });
+
+        // HU-09: pre-generar borrador JSON RIPS automáticamente al cerrar una atención con procedimientos CUPS si el plan habilita RIPS/MUV.
+        if (
+            $this->featureService->hasFeature($tenant, 'rips_muv')
+            && $closedEncounter->procedures->isNotEmpty()
+            && ! RipsTransmission::query()->where('encounter_id', $closedEncounter->id)->exists()
+        ) {
+            try {
+                $this->ripsGenerator->handle(
+                    encounter: $closedEncounter,
+                    operationType: RipsOperationType::RipsSinFactura,
+                    actor: $actor,
+                );
+            } catch (Throwable) {
+                // Degradación controlada: la pre-generación RIPS nunca debe revertir el cierre clínico firmado.
+            }
+        }
+
+        return $closedEncounter;
     }
 
     private function isEvolutionEmpty(ClinicalEvolution $evolution): bool

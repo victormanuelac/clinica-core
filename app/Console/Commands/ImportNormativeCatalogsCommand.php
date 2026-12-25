@@ -7,23 +7,24 @@ namespace App\Console\Commands;
 use App\Enums\DiagnosisSystem;
 use App\Models\CupsProcedure;
 use App\Models\DiagnosisCode;
+use App\Models\MedicationCode;
 use Illuminate\Console\Command;
 
 class ImportNormativeCatalogsCommand extends Command
 {
     protected $signature = 'clinica:import-catalogs
-        {type : Tipo de catálogo: cie10, cie11 o cups}
+        {type : Tipo de catálogo: cie10, cie11, cups o medication}
         {file : Ruta absoluta o relativa a un archivo CSV o JSON}';
 
-    protected $description = 'Importa de forma idempotente catálogos oficiales CIE-10, CIE-11 o CUPS desde CSV o JSON (HU-02).';
+    protected $description = 'Importa de forma idempotente catálogos oficiales CIE-10, CIE-11, CUPS o CUM/IUM (medication) desde CSV o JSON.';
 
     public function handle(): int
     {
         $type = strtolower(trim((string) $this->argument('type')));
         $file = (string) $this->argument('file');
 
-        if (! in_array($type, ['cie10', 'cie11', 'cups'], true)) {
-            $this->error('Tipo de catálogo inválido. Use: cie10, cie11 o cups.');
+        if (! in_array($type, ['cie10', 'cie11', 'cups', 'medication'], true)) {
+            $this->error('Tipo de catálogo inválido. Use: cie10, cie11, cups o medication.');
 
             return self::FAILURE;
         }
@@ -62,6 +63,33 @@ class ImportNormativeCatalogsCommand extends Command
                         'group_code' => isset($row['group_code']) && trim((string) $row['group_code']) !== ''
                             ? mb_substr(trim((string) $row['group_code']), 0, 32)
                             : '01',
+                        'is_active' => true,
+                    ],
+                );
+                $imported++;
+            }
+        } elseif ($type === 'medication') {
+            foreach ($rows as $row) {
+                $cumCode = strtoupper(trim((string) ($row['cum_code'] ?? $row['code'] ?? '')));
+                $dciName = trim((string) ($row['dci_name'] ?? $row['description'] ?? ''));
+
+                if ($cumCode === '' || $dciName === '') {
+                    continue;
+                }
+
+                $iumCode = strtoupper(trim((string) ($row['ium_code'] ?? '')));
+                $concentration = trim((string) ($row['concentration'] ?? ''));
+                $form = trim((string) ($row['pharmaceutical_form'] ?? ''));
+                $unit = strtoupper(trim((string) ($row['unit_measure'] ?? '')));
+
+                MedicationCode::query()->updateOrCreate(
+                    ['cum_code' => mb_substr($cumCode, 0, 32)],
+                    [
+                        'ium_code' => $iumCode !== '' ? mb_substr($iumCode, 0, 32) : null,
+                        'dci_name' => mb_substr($dciName, 0, 255),
+                        'concentration' => $concentration !== '' ? mb_substr($concentration, 0, 80) : null,
+                        'pharmaceutical_form' => $form !== '' ? mb_substr($form, 0, 120) : null,
+                        'unit_measure' => $unit !== '' ? mb_substr($unit, 0, 32) : null,
                         'is_active' => true,
                     ],
                 );

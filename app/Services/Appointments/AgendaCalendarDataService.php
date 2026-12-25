@@ -316,7 +316,7 @@ class AgendaCalendarDataService
             $startMin = max(0, min($totalMinutes - 5, (int) $gridOrigin->diffInMinutes($blockStart, false)));
             $endMin = max($startMin + 15, min($totalMinutes, (int) $gridOrigin->diffInMinutes($blockEnd, false)));
 
-            $occupiedCount = (int) ($schedule->getAttribute('active_appointments_count') ?? $schedule->occupiedSlotsCount());
+            $occupiedCount = $schedule->occupiedSlotsCountForDate($localDate, $localDate->timezoneName);
 
             $result[] = [
                 'schedule' => $schedule,
@@ -661,7 +661,7 @@ class AgendaCalendarDataService
 
                 while ($cursor->lessThanOrEqualTo($end)) {
                     if ($this->scheduleAppliesToDate($schedule, $cursor)) {
-                        $occupied = (int) ($schedule->getAttribute('active_appointments_count') ?? 0);
+                        $occupied = $schedule->occupiedSlotsCountForDate($cursor, $timezone);
                         $events[] = [
                             'id' => sprintf('visit-%d-%s', $schedule->id, $cursor->toDateString()),
                             'source' => 'visiting_schedules',

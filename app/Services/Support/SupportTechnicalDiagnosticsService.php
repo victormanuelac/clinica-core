@@ -88,12 +88,18 @@ readonly class SupportTechnicalDiagnosticsService
 
         $calendarActive = CalendarSync::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
-            ->where('status', 'active')
+            ->where('sync_enabled', true)
+            ->where(function ($query): void {
+                $query->whereNotNull('refresh_token_encrypted')
+                    ->orWhereNotNull('access_token_encrypted');
+            })
             ->count();
 
         $calendarError = CalendarSync::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
-            ->where('status', 'error')
+            ->where('sync_enabled', true)
+            ->whereNull('refresh_token_encrypted')
+            ->whereNull('access_token_encrypted')
             ->count();
 
         return [

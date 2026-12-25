@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome')->name('home');
 
 Route::get('verificar/{token}', [ClinicalDocumentController::class, 'verify'])
+    ->middleware('throttle:60,1')
     ->name('clinical-documents.verify');
 
 Route::get('estado', [PlatformStatusController::class, 'show'])

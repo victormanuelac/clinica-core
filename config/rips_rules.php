@@ -36,11 +36,23 @@ return [
             'message' => 'Debe existir un código CUPS y finalidad/causa externa válidos para la atención.',
             'friendly_hint' => 'Asocie un código CUPS válido (ej. 890201) y verifique finalidad/causa externa en Columna 3.',
         ],
+        'RVC019' => [
+            'severity' => 'error',
+            'field_path' => 'usuarios[*].servicios.procedimientos[*].codProcedimiento',
+            'message' => 'Uno o más procedimientos reportados carecen de código CUPS vigente en el catálogo SISPRO.',
+            'friendly_hint' => 'Verifique que cada procedimiento en Columna 3 corresponda a un código CUPS activo.',
+        ],
         'RVC022' => [
             'severity' => 'error',
             'field_path' => 'usuarios[*].servicios.consultas[*].numRegistroSIRAS',
             'message' => 'Para causa externa 22 (accidente de tránsito) el número SIRAS es obligatorio desde junio de 2026.',
             'friendly_hint' => 'Diligencie el número de registro SIRAS en la Columna 3 de la historia clínica.',
+        ],
+        'RVC025' => [
+            'severity' => 'error',
+            'field_path' => 'usuarios[*].servicios.consultas[*].codDiagnosticoPrincipal',
+            'message' => 'Inconsistencia entre el diagnóstico reportado y el sexo biológico o la edad del paciente (Res. 948/2026).',
+            'friendly_hint' => 'Verifique el código CIE-10/CIE-11 frente al sexo biológico y fecha de nacimiento del paciente.',
         ],
         'RVC040' => [
             'severity' => 'error',

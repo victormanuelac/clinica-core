@@ -79,14 +79,16 @@
         >
             Directorio médico y consultorios ({{ $professionals->count() }})
         </button>
-        <button
-            type="button"
-            wire:click="setTab('jornadas')"
-            data-test="tab-visiting-schedules"
-            class="rounded-xs px-4 py-2 font-display text-xs font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark {{ $tab === 'jornadas' ? 'bg-stark-alt text-stark-surface' : 'text-stark-text hover:bg-stark-surface' }}"
-        >
-            Jornadas de visitantes y honorarios ({{ $schedules->count() }})
-        </button>
+        @if ($this->visitingSpecialistsEnabled)
+            <button
+                type="button"
+                wire:click="setTab('jornadas')"
+                data-test="tab-visiting-schedules"
+                class="rounded-xs px-4 py-2 font-display text-xs font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark {{ $tab === 'jornadas' ? 'bg-stark-alt text-stark-surface' : 'text-stark-text hover:bg-stark-surface' }}"
+            >
+                Jornadas de visitantes y honorarios ({{ $schedules->count() }})
+            </button>
+        @endif
     </div>
 
     {{-- PESTAÑA 1: DIRECTORIO MÉDICO Y CONSULTORIOS --}}
@@ -115,8 +117,14 @@
                                 </label>
                                 <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stark-dark">
                                     <input type="radio" wire:model.live="user_mode" value="existing" class="h-4 w-4 border-2 border-stark-dark text-stark-brand" />
-                                    <span>Vincular usuario existente sin perfil médico</span>
+                                    <span>Vincular usuario de esta clínica</span>
                                 </label>
+                                @if ($this->visitingSpecialistsEnabled)
+                                    <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stark-dark">
+                                        <input type="radio" wire:model.live="user_mode" value="existing_email" class="h-4 w-4 border-2 border-stark-dark text-stark-brand" />
+                                        <span>Vincular especialista visitante de otra clínica (por correo)</span>
+                                    </label>
+                                @endif
                             </div>
                         @endif
 
@@ -130,6 +138,10 @@
                                 @else
                                     <x-stark-input name="email" type="email" :value="$email" label="Correo vinculado" disabled />
                                 @endif
+                            @elseif ($user_mode === 'existing_email' && $this->visitingSpecialistsEnabled)
+                                <div class="sm:col-span-2">
+                                    <x-stark-input name="email" type="email" wire:model="email" label="Correo del especialista visitante activo" placeholder="especialista@otra-clinica.co" required />
+                                </div>
                             @else
                                 <div class="sm:col-span-2">
                                     <x-stark-select name="user_id" wire:model="user_id" label="Usuario existente de la clínica" required>
@@ -399,6 +411,13 @@
                         <x-stark-input name="start_time" type="time" wire:model="start_time" label="Hora inicio" required />
                         <x-stark-input name="end_time" type="time" wire:model="end_time" label="Hora fin" required />
                         <x-stark-input name="slot_duration_minutes" type="number" min="10" max="120" wire:model="slot_duration_minutes" label="Minutos por consulta" required />
+                        <x-stark-select name="schedule_status" wire:model="schedule_status" label="Estado inicial" required>
+                            <option value="published">Publicada (abierta a citas)</option>
+                            <option value="draft">Borrador (solo planificación)</option>
+                        </x-stark-select>
+                        <div class="sm:col-span-2">
+                            <x-stark-input name="notes" wire:model="notes" label="Notas operativas (opcional)" placeholder="Indicaciones de consultorio o equipos" />
+                        </div>
 
                         <div class="flex items-end justify-end gap-3 sm:col-span-2 lg:col-span-3">
                             <x-stark-button
@@ -409,7 +428,7 @@
                                 Cancelar
                             </x-stark-button>
                             <x-stark-button type="submit" variant="brand" data-test="submit-visit-schedule">
-                                Publicar jornada
+                                {{ $schedule_status === 'draft' ? 'Guardar borrador' : 'Publicar jornada' }}
                             </x-stark-button>
                         </div>
                     </form>
@@ -468,7 +487,17 @@
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     @can('update', $schedule)
-                                        <div class="flex justify-end gap-2">
+                                        <div class="flex flex-wrap justify-end gap-2">
+                                            @if ($schedule->status === \App\Enums\VisitScheduleStatus::Draft)
+                                                <x-stark-button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    wire:click="transitionStatus({{ $schedule->id }}, 'published')"
+                                                    data-test="publish-schedule-{{ $schedule->id }}"
+                                                >
+                                                    Publicar
+                                                </x-stark-button>
+                                            @endif
                                             @if ($schedule->status === \App\Enums\VisitScheduleStatus::Published)
                                                 <x-stark-button
                                                     variant="secondary"
@@ -486,6 +515,16 @@
                                                     wire:click="transitionStatus({{ $schedule->id }}, 'completed')"
                                                 >
                                                     Completar
+                                                </x-stark-button>
+                                            @endif
+                                            @if (in_array($schedule->status, [\App\Enums\VisitScheduleStatus::Draft, \App\Enums\VisitScheduleStatus::Published, \App\Enums\VisitScheduleStatus::Confirmed], true))
+                                                <x-stark-button
+                                                    variant="danger"
+                                                    size="sm"
+                                                    wire:click="transitionStatus({{ $schedule->id }}, 'cancelled')"
+                                                    data-test="cancel-schedule-{{ $schedule->id }}"
+                                                >
+                                                    Cancelar
                                                 </x-stark-button>
                                             @endif
                                             @if (in_array($schedule->status, [\App\Enums\VisitScheduleStatus::Confirmed, \App\Enums\VisitScheduleStatus::Completed], true) && $schedule->settled_at === null)

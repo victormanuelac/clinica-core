@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string $professional_rethus
  * @property string $document_hash_sha256
  * @property CarbonImmutable $issued_at
+ * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $revoked_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -43,6 +44,7 @@ use Illuminate\Support\Carbon;
     'professional_rethus',
     'document_hash_sha256',
     'issued_at',
+    'expires_at',
     'revoked_at',
 ])]
 class ClinicalDocumentToken extends Model
@@ -60,6 +62,7 @@ class ClinicalDocumentToken extends Model
         return [
             'document_type' => ClinicalDocumentType::class,
             'issued_at' => 'immutable_datetime',
+            'expires_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
         ];
     }
@@ -71,7 +74,15 @@ class ClinicalDocumentToken extends Model
 
     public function isValid(): bool
     {
-        return $this->revoked_at === null;
+        if ($this->revoked_at !== null) {
+            return false;
+        }
+
+        if ($this->expires_at !== null && $this->expires_at->isPast()) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

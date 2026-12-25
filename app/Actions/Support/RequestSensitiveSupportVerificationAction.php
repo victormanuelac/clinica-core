@@ -48,13 +48,9 @@ readonly class RequestSensitiveSupportVerificationAction
             'expires_at' => now()->utc()->addMinutes(30),
         ]);
 
-        $baseDomain = (string) config('tenancy.base_domain', 'localhost');
-        $scheme = str_starts_with((string) config('app.url', 'http://localhost'), 'https://') ? 'https' : 'http';
         $verifyUrl = sprintf(
-            '%s://%s.%s/soporte/verificar-solicitud/%s',
-            $scheme,
-            $tenant->subdomain,
-            $baseDomain,
+            '%s/soporte/verificar-solicitud/%s',
+            rtrim($tenant->portalUrl(), '/'),
             $plainToken,
         );
 
