@@ -68,10 +68,14 @@ readonly class RipsPreValidator
         $services = is_array($firstUser['servicios'] ?? null) ? $firstUser['servicios'] : [];
         /** @var array<int, array<string, mixed>> $consultas */
         $consultas = is_array($services['consultas'] ?? null) ? $services['consultas'] : [];
+        /** @var array<int, array<string, mixed>> $procedimientos */
+        $procedimientos = is_array($services['procedimientos'] ?? null) ? $services['procedimientos'] : [];
+        /** @var array<int, array<string, mixed>> $otrosServicios */
+        $otrosServicios = is_array($services['otrosServicios'] ?? null) ? $services['otrosServicios'] : [];
         $hasCupsCatalog = CupsProcedure::query()->exists();
         $hasDiagnosisCatalog = DiagnosisCode::query()->exists();
 
-        if ($consultas === []) {
+        if ($consultas === [] && $procedimientos === [] && $otrosServicios === []) {
             $addRule('RVC018');
             $addRule('RVC010');
 
@@ -79,6 +83,11 @@ readonly class RipsPreValidator
                 $addRule('RVC022');
             }
         }
+
+        $patientSex = strtoupper(trim((string) ($firstUser['codSexo'] ?? ($encounter->patient?->biological_sex->value ?? ''))));
+        $patientAgeYears = $encounter->patient?->birth_date !== null
+            ? (int) $encounter->patient->birth_date->diffInYears($encounter->opened_at)
+            : null;
 
         foreach ($consultas as $consulta) {
             $codConsulta = trim((string) ($consulta['codConsulta'] ?? ''));
@@ -101,6 +110,13 @@ readonly class RipsPreValidator
 
                 if ($codDxCie11 !== '' && $hasDiagnosisCatalog && ! DiagnosisCode::query()->active()->where('code', $codDxCie11)->exists()) {
                     $addRule('RVC010');
+                }
+
+                if (
+                    ($codDxPrincipal !== '' && $this->hasDemographicDiagnosisConflict($codDxPrincipal, $patientSex, $patientAgeYears))
+                    || ($codDxCie11 !== '' && $this->hasDemographicDiagnosisConflict($codDxCie11, $patientSex, $patientAgeYears))
+                ) {
+                    $addRule('RVC025');
                 }
             }
 
@@ -132,6 +148,26 @@ readonly class RipsPreValidator
             }
         }
 
+        foreach ($procedimientos as $procedimiento) {
+            $codProc = trim((string) ($procedimiento['codProcedimiento'] ?? ''));
+
+            if ($codProc === '' || ($hasCupsCatalog && ! CupsProcedure::query()->active()->where('code', $codProc)->exists())) {
+                $addRule('RVC019');
+            }
+
+            $codDxProc = trim((string) ($procedimiento['codDiagnosticoPrincipal'] ?? ''));
+
+            if ($codDxProc === '') {
+                $addRule('RVC010');
+            } elseif ($this->hasDemographicDiagnosisConflict($codDxProc, $patientSex, $patientAgeYears)) {
+                $addRule('RVC025');
+            }
+
+            if ($encounter->external_cause_code === '22' && trim((string) ($procedimiento['numRegistroSIRAS'] ?? '')) === '') {
+                $addRule('RVC022');
+            }
+        }
+
         $numFactura = $payload['numFactura'] ?? null;
         $tipoNota = $payload['tipoNota'] ?? null;
 
@@ -152,5 +188,40 @@ readonly class RipsPreValidator
         }
 
         return $errors;
+    }
+
+    /**
+     * Valida consistencia básica sexo biológico / edad frente a diagnósticos CIE-10 y CIE-11 (Res. 948/2026).
+     */
+    private function hasDemographicDiagnosisConflict(string $code, string $sex, ?int $ageYears): bool
+    {
+        $upper = strtoupper(trim($code));
+
+        if ($upper === '') {
+            return false;
+        }
+
+        // Diagnósticos obstétricos o ginecológicos exclusivos de sexo femenino (CIE-10 O00-O99, N70-N98, Z32-Z36; CIE-11 JA*)
+        $femaleOnly = preg_match('/^(O\d{2}|N7[0-7]|N8\d|N9[0-8]|Z3[2-6]|JA\d)/', $upper) === 1;
+
+        if ($femaleOnly && $sex === 'M') {
+            return true;
+        }
+
+        // Diagnósticos urológicos/genitales exclusivos de sexo masculino (CIE-10 N40-N51, C60-C63; CIE-11 GA90-GA91)
+        $maleOnly = preg_match('/^(N4\d|N5[0-1]|C6[0-3]|GA9[0-1])/', $upper) === 1;
+
+        if ($maleOnly && $sex === 'F') {
+            return true;
+        }
+
+        // Diagnósticos perinatales/neonatales (CIE-10 P00-P96; CIE-11 KA*) en pacientes mayores de 1 año
+        $perinatalOnly = preg_match('/^(P\d{2}|KA\d)/', $upper) === 1;
+
+        if ($perinatalOnly && $ageYears !== null && $ageYears > 1) {
+            return true;
+        }
+
+        return false;
     }
 }

@@ -101,7 +101,12 @@ readonly class Rips2026JsonSerializer
         $authorizationNumber = $overrideAuthorization ?? $encounter->authorization_number;
         $sirasNumber = $overrideSiras ?? $encounter->siras_registration_number;
 
-        $professionalDocument = $professional !== null ? $professional->rethus_number : '';
+        $professionalDocType = is_string($professional?->document_type) && trim($professional->document_type) !== ''
+            ? strtoupper(trim($professional->document_type))
+            : 'CC';
+        $professionalDocument = is_string($professional?->document_number) && trim($professional->document_number) !== ''
+            ? trim($professional->document_number)
+            : ($professional !== null ? $professional->rethus_number : '');
         $patientDocument = $patient !== null ? $patient->document_number_encrypted : '';
         $appointment = $encounter->appointment;
 
@@ -138,7 +143,7 @@ readonly class Rips2026JsonSerializer
                 'codDiagnosticoRelacionado2' => $relatedCodes->get(1)?->code,
                 'codDiagnosticoRelacionado3' => $relatedCodes->get(2)?->code,
                 'tipoDiagnosticoPrincipal' => $principalDiagnosis !== null ? $principalDiagnosis->confirmation_type->value : '01',
-                'tipoDocumentoIdentificacion' => 'CC',
+                'tipoDocumentoIdentificacion' => $professionalDocType,
                 'numDocumentoIdentificacion' => $professionalDocument,
                 'cucon' => $cuconCode,
                 'numRegistroSIRAS' => $sirasNumber,
@@ -175,7 +180,7 @@ readonly class Rips2026JsonSerializer
                     'codDiagnosticoRelacionado2' => $relatedCodes->get(1)?->code,
                     'codDiagnosticoRelacionado3' => $relatedCodes->get(2)?->code,
                     'tipoDiagnosticoPrincipal' => $principalDiagnosis !== null ? $principalDiagnosis->confirmation_type->value : '01',
-                    'tipoDocumentoIdentificacion' => 'CC',
+                    'tipoDocumentoIdentificacion' => $professionalDocType,
                     'numDocumentoIdentificacion' => $professionalDocument,
                     'cucon' => $cuconCode,
                     'numRegistroSIRAS' => $sirasNumber,
@@ -189,8 +194,36 @@ readonly class Rips2026JsonSerializer
         }
 
         $procConsecutivo = 1;
+        $otrosConsecutivo = 1;
+        $otrosServicios = [];
 
         foreach ($encounter->procedures->where('service_group_code', '!=', '01') as $proc) {
+            $itemTotal = (int) round((float) ($proc->unit_value ?? 0) * $proc->quantity);
+
+            if ($proc->service_group_code === '04') {
+                $otrosServicios[] = [
+                    'codPrestador' => $tenant->reps_code ?? '',
+                    'numAutorizacion' => $authorizationNumber,
+                    'idMIPRES' => null,
+                    'fechaSuministroTecnologia' => $encounter->opened_at->setTimezone($timezone)->format('Y-m-d H:i'),
+                    'tipoOS' => '01',
+                    'codTecnologiaSalud' => $proc->cups_code,
+                    'nomTecnologiaSalud' => $proc->description,
+                    'cantidadOS' => max(1, $proc->quantity),
+                    'tipoDocumentoIdentificacion' => $professionalDocType,
+                    'numDocumentoIdentificacion' => $professionalDocument,
+                    'vrUnitOS' => (int) round((float) ($proc->unit_value ?? 0)),
+                    'vrServicio' => $itemTotal,
+                    'valorDispensacion' => $itemTotal,
+                    'conceptoRecaudo' => '05',
+                    'valorPagoModerador' => 0,
+                    'numFEVPagoModerador' => null,
+                    'consecutivo' => $otrosConsecutivo++,
+                ];
+
+                continue;
+            }
+
             $procedures[] = [
                 'codPrestador' => $tenant->reps_code ?? '',
                 'fechaInicioAtencion' => $encounter->opened_at->setTimezone($timezone)->format('Y-m-d H:i'),
@@ -202,14 +235,14 @@ readonly class Rips2026JsonSerializer
                 'grupoServicios' => $proc->service_group_code,
                 'codServicio' => 328,
                 'finalidadTecnologiaSalud' => $encounter->attention_purpose_code,
-                'tipoDocumentoIdentificacion' => 'CC',
+                'tipoDocumentoIdentificacion' => $professionalDocType,
                 'numDocumentoIdentificacion' => $professionalDocument,
                 'codDiagnosticoPrincipal' => $principalCode,
                 'codDiagnosticoRelacionado' => $relatedCodes->get(0)?->code,
                 'codComplicacion' => null,
                 'cucon' => $cuconCode,
                 'numRegistroSIRAS' => $sirasNumber,
-                'vrServicio' => (int) round((float) ($proc->unit_value ?? 0) * $proc->quantity),
+                'vrServicio' => $itemTotal,
                 'conceptoRecaudo' => '05',
                 'valorPagoModerador' => 0,
                 'numFEVPagoModerador' => null,
@@ -226,6 +259,23 @@ readonly class Rips2026JsonSerializer
             $perItem = intdiv($dispensingTotal, count($prescriptions));
 
             foreach ($prescriptions as $rx) {
+                $cumCode = is_string($rx['cum_code'] ?? null) && trim($rx['cum_code']) !== ''
+                    ? strtoupper(trim($rx['cum_code']))
+                    : null;
+                $iumCode = is_string($rx['ium_code'] ?? null) && trim($rx['ium_code']) !== ''
+                    ? strtoupper(trim($rx['ium_code']))
+                    : null;
+                $rawConcentration = is_string($rx['concentration'] ?? null) ? $rx['concentration'] : '';
+                $numericConcentration = preg_match('/(\d+(?:\.\d+)?)/', $rawConcentration, $concMatch) === 1
+                    ? (float) $concMatch[1]
+                    : 0;
+                $days = isset($rx['treatment_days'])
+                    ? max(1, (int) $rx['treatment_days'])
+                    : (preg_match('/(\d+)/', $rx['duration'], $durMatch) === 1 ? max(1, (int) $durMatch[1]) : 30);
+                $qty = isset($rx['quantity'])
+                    ? max(1, (int) $rx['quantity'])
+                    : 1;
+
                 $medicamentos[] = [
                     'codPrestador' => $tenant->reps_code ?? '',
                     'numAutorizacion' => $authorizationNumber,
@@ -233,13 +283,16 @@ readonly class Rips2026JsonSerializer
                     'fechaDispensAdmon' => $encounter->opened_at->setTimezone($timezone)->format('Y-m-d H:i'),
                     'codDiagnosticoPrincipal' => $principalCode,
                     'tipoMedicamento' => '01',
+                    'codTecnologiaSalud' => $cumCode ?? $iumCode,
                     'nomTecnologiaSalud' => $rx['medication'],
-                    'concentracionMedicamento' => 0,
+                    'concentracionMedicamento' => $numericConcentration,
                     'unidadMedida' => 0,
-                    'formaFarmaceutica' => null,
+                    'formaFarmaceutica' => is_string($rx['pharmaceutical_form'] ?? null) && trim($rx['pharmaceutical_form']) !== ''
+                        ? trim($rx['pharmaceutical_form'])
+                        : null,
                     'unidadMinDispensa' => 1,
-                    'cantidadMedicamento' => 1,
-                    'diasTratamiento' => 30,
+                    'cantidadMedicamento' => $qty,
+                    'diasTratamiento' => $days,
                     'tipoDocumentoIdentificacion' => $patient?->document_type->value ?? 'CC',
                     'numDocumentoIdentificacion' => $patientDocument,
                     'vrUnitMedicamento' => $perItem,
@@ -257,7 +310,7 @@ readonly class Rips2026JsonSerializer
             'consultas' => $consultations,
             'procedimientos' => $procedures,
             'medicamentos' => $medicamentos,
-            'otrosServicios' => [],
+            'otrosServicios' => $otrosServicios,
         ];
 
         // Preparación estructural para urgencias futuras sin refactorizar el serializador

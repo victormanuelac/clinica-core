@@ -21,6 +21,7 @@ use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
 use App\Services\Appointments\AgendaCalendarDataService;
+use App\Services\Tenancy\TenantFeatureService;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -71,6 +72,8 @@ return new #[Title('Agenda clínica')] class extends Component
     public bool $hasExplicitUrlView = false;
 
     public bool $showBookingForm = false;
+
+    public string $patientSearch = '';
 
     public string $patient_id = '';
 
@@ -590,16 +593,90 @@ return new #[Title('Agenda clínica')] class extends Component
         })->values();
     }
 
+    #[Computed]
+    public function googleCalendarEnabled(): bool
+    {
+        $tenant = app(TenantContext::class)->get();
+
+        return $tenant !== null && app(TenantFeatureService::class)->hasFeature($tenant, 'google_calendar');
+    }
+
+    #[Computed]
+    public function visitingSpecialistsEnabled(): bool
+    {
+        $tenant = app(TenantContext::class)->get();
+
+        return $tenant !== null && app(TenantFeatureService::class)->hasFeature($tenant, 'visiting_specialists');
+    }
+
     /**
      * @return Collection<int, Patient>
      */
     #[Computed]
     public function patients(): Collection
     {
-        return Patient::query()
+        $term = trim($this->patientSearch);
+        $selectedId = $this->patient_id !== '' ? (int) $this->patient_id : null;
+
+        if ($term === '') {
+            $recent = Patient::query()
+                ->latest('id')
+                ->limit(100)
+                ->get();
+
+            if ($selectedId !== null && ! $recent->contains('id', $selectedId)) {
+                $selected = Patient::query()->find($selectedId);
+
+                if ($selected instanceof Patient) {
+                    $recent->prepend($selected);
+                }
+            }
+
+            return $recent;
+        }
+
+        $tenantId = app(TenantContext::class)->id();
+        $matches = new Collection;
+
+        if ($tenantId !== null && preg_match('/^[A-Za-z0-9\-]{4,24}$/', $term) === 1) {
+            foreach (Patient::query()->findByDocument($tenantId, $term)->get() as $exact) {
+                if (! $matches->contains('id', $exact->id)) {
+                    $matches->push($exact);
+                }
+            }
+        }
+
+        $needle = mb_strtolower($term);
+        Patient::query()
             ->latest('id')
-            ->limit(100)
-            ->get();
+            ->chunkById(200, function (Collection $chunk) use ($needle, &$matches): bool {
+                foreach ($chunk as $patient) {
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $patient->document_number_encrypted,
+                        $patient->full_name_encrypted,
+                    ])));
+
+                    if (str_contains($haystack, $needle) && ! $matches->contains('id', $patient->id)) {
+                        $matches->push($patient);
+                    }
+
+                    if ($matches->count() >= 50) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+        if ($selectedId !== null && ! $matches->contains('id', $selectedId)) {
+            $selected = Patient::query()->find($selectedId);
+
+            if ($selected instanceof Patient) {
+                $matches->prepend($selected);
+            }
+        }
+
+        return $matches;
     }
 
     /**

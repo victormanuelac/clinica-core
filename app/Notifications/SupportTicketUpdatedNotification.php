@@ -27,10 +27,8 @@ class SupportTicketUpdatedNotification extends Notification implements ShouldQue
     public static function forTicket(SupportTicket $ticket, string $eventLabel): self
     {
         $tenant = $ticket->tenant()->first();
-        $baseDomain = (string) config('tenancy.base_domain', 'localhost');
-        $scheme = str_starts_with((string) config('app.url', 'http://localhost'), 'https://') ? 'https' : 'http';
         $url = $tenant !== null
-            ? sprintf('%s://%s.%s/soporte?ticket=%s', $scheme, $tenant->subdomain, $baseDomain, $ticket->ticket_number)
+            ? sprintf('%s/soporte?ticket=%s', rtrim($tenant->portalUrl(), '/'), $ticket->ticket_number)
             : rtrim((string) config('app.url', 'http://localhost'), '/').'/soporte';
 
         return new self(

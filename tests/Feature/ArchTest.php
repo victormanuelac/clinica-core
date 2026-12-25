@@ -30,13 +30,16 @@ arch('domain actions are readonly classes')
         'App\Actions\Appointments',
         'App\Actions\Audit',
         'App\Actions\Calendar',
+        'App\Actions\Catalogs',
         'App\Actions\Clinic',
         'App\Actions\Clinical',
         'App\Actions\Contracts',
         'App\Actions\Integrations',
+        'App\Actions\Landlord',
         'App\Actions\Patients',
         'App\Actions\Rips',
         'App\Actions\Specialists',
+        'App\Actions\Support',
         'App\Actions\Tenancy',
     ])
     ->toBeReadonly();

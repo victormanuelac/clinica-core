@@ -73,6 +73,7 @@ class ResolveTenantContext
         }
 
         $this->tenantContext->set($tenant);
+        $this->allowTenantPasskeyOrigin($request);
 
         $user = $request->user();
 
@@ -103,5 +104,35 @@ class ResolveTenantContext
         }
 
         return $candidate;
+    }
+
+    private function allowTenantPasskeyOrigin(Request $request): void
+    {
+        $origin = $request->getSchemeAndHttpHost();
+
+        /** @var array<int, string> $fortifyOrigins */
+        $fortifyOrigins = array_values(array_filter(
+            (array) config('fortify.passkeys.allowed_origins', [config('app.url')]),
+            static fn (mixed $item): bool => is_string($item) && $item !== '',
+        ));
+
+        if (! in_array($origin, $fortifyOrigins, true)) {
+            $fortifyOrigins[] = $origin;
+        }
+
+        /** @var array<int, string> $passkeyOrigins */
+        $passkeyOrigins = array_values(array_filter(
+            (array) config('passkeys.allowed_origins', $fortifyOrigins),
+            static fn (mixed $item): bool => is_string($item) && $item !== '',
+        ));
+
+        if (! in_array($origin, $passkeyOrigins, true)) {
+            $passkeyOrigins[] = $origin;
+        }
+
+        config([
+            'fortify.passkeys.allowed_origins' => $fortifyOrigins,
+            'passkeys.allowed_origins' => $passkeyOrigins,
+        ]);
     }
 }

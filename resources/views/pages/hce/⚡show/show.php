@@ -13,6 +13,7 @@ use App\Enums\DiagnosisRole;
 use App\Models\ClinicalEncounter;
 use App\Models\CupsProcedure;
 use App\Models\DiagnosisCode;
+use App\Models\MedicationCode;
 use App\Models\PayerContract;
 use App\Models\PayerContractTariff;
 use App\Models\User;
@@ -77,6 +78,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
 
     public string $procedureQuery = '';
 
+    public string $medicationQuery = '';
+
     /**
      * @var array<int, array{
      *     diagnosis_code_id: int|null,
@@ -102,7 +105,19 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
     public array $procedures = [];
 
     /**
-     * @var array<int, array{medication: string, dosage: string, frequency: string, duration: string}>
+     * @var array<int, array{
+     *     medication: string,
+     *     dosage: string,
+     *     frequency: string,
+     *     duration: string,
+     *     cum_code?: string|null,
+     *     ium_code?: string|null,
+     *     concentration?: string|null,
+     *     pharmaceutical_form?: string|null,
+     *     unit_measure?: string|null,
+     *     quantity?: int|null,
+     *     treatment_days?: int|null,
+     * }>
      */
     public array $prescriptions = [];
 
@@ -112,6 +127,20 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
     public array $orders = [];
 
     public string $newMedication = '';
+
+    public string $newCumCode = '';
+
+    public string $newIumCode = '';
+
+    public string $newConcentration = '';
+
+    public string $newPharmaceuticalForm = '';
+
+    public string $newUnitMeasure = '';
+
+    public int $newQuantity = 1;
+
+    public int $newTreatmentDays = 30;
 
     public string $newDosage = '';
 
@@ -206,6 +235,23 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         $this->autosave($autosave);
     }
 
+    public function updateDiagnosisMeta(int $index, string $field, string $value, AutosaveClinicalEvolutionAction $autosave): void
+    {
+        $this->authorize('update', $this->encounter);
+
+        if (! isset($this->diagnoses[$index])) {
+            return;
+        }
+
+        if ($field === 'diagnosis_role' && DiagnosisRole::tryFrom($value) !== null) {
+            $this->diagnoses[$index]['diagnosis_role'] = $value;
+            $this->autosave($autosave);
+        } elseif ($field === 'confirmation_type' && DiagnosisConfirmationType::tryFrom($value) !== null) {
+            $this->diagnoses[$index]['confirmation_type'] = $value;
+            $this->autosave($autosave);
+        }
+    }
+
     public function removeDiagnosis(int $index, AutosaveClinicalEvolutionAction $autosave): void
     {
         $this->authorize('update', $this->encounter);
@@ -267,6 +313,26 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         }
     }
 
+    public function updateProcedureMeta(int $index, string $field, string $value, AutosaveClinicalEvolutionAction $autosave): void
+    {
+        $this->authorize('update', $this->encounter);
+
+        if (! isset($this->procedures[$index])) {
+            return;
+        }
+
+        if ($field === 'quantity') {
+            $this->procedures[$index]['quantity'] = max(1, (int) $value);
+            $this->autosave($autosave);
+        } elseif ($field === 'unit_value') {
+            $trimmed = trim($value);
+            $this->procedures[$index]['unit_value'] = $trimmed !== '' && is_numeric($trimmed)
+                ? number_format(max(0, (float) $trimmed), 2, '.', '')
+                : null;
+            $this->autosave($autosave);
+        }
+    }
+
     public function removeProcedure(int $index, AutosaveClinicalEvolutionAction $autosave): void
     {
         $this->authorize('update', $this->encounter);
@@ -275,6 +341,20 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             array_splice($this->procedures, $index, 1);
             $this->autosave($autosave);
         }
+    }
+
+    public function selectMedication(int $medicationCodeId): void
+    {
+        $this->authorize('update', $this->encounter);
+
+        $med = MedicationCode::query()->active()->findOrFail($medicationCodeId);
+        $this->newMedication = trim($med->dci_name.($med->concentration ? ' '.$med->concentration : ''));
+        $this->newCumCode = $med->cum_code;
+        $this->newIumCode = $med->ium_code ?? '';
+        $this->newConcentration = $med->concentration ?? '';
+        $this->newPharmaceuticalForm = $med->pharmaceutical_form ?? '';
+        $this->newUnitMeasure = $med->unit_measure ?? '';
+        $this->medicationQuery = '';
     }
 
     public function addPrescription(AutosaveClinicalEvolutionAction $autosave): void
@@ -292,16 +372,55 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
             'newDosage' => ['required', 'string', 'max:80'],
             'newFrequency' => ['required', 'string', 'max:80'],
             'newDuration' => ['required', 'string', 'max:80'],
+            'newQuantity' => ['integer', 'min:1', 'max:999'],
+            'newTreatmentDays' => ['integer', 'min:1', 'max:365'],
         ]);
 
-        $this->prescriptions[] = [
+        $entry = [
             'medication' => trim($validated['newMedication']),
             'dosage' => trim($validated['newDosage']),
             'frequency' => trim($validated['newFrequency']),
             'duration' => trim($validated['newDuration']),
+            'quantity' => (int) $validated['newQuantity'],
+            'treatment_days' => (int) $validated['newTreatmentDays'],
         ];
 
-        $this->reset(['newMedication', 'newDosage', 'newFrequency', 'newDuration']);
+        if (trim($this->newCumCode) !== '') {
+            $entry['cum_code'] = strtoupper(trim($this->newCumCode));
+        }
+
+        if (trim($this->newIumCode) !== '') {
+            $entry['ium_code'] = strtoupper(trim($this->newIumCode));
+        }
+
+        if (trim($this->newConcentration) !== '') {
+            $entry['concentration'] = trim($this->newConcentration);
+        }
+
+        if (trim($this->newPharmaceuticalForm) !== '') {
+            $entry['pharmaceutical_form'] = trim($this->newPharmaceuticalForm);
+        }
+
+        if (trim($this->newUnitMeasure) !== '') {
+            $entry['unit_measure'] = strtoupper(trim($this->newUnitMeasure));
+        }
+
+        $this->prescriptions[] = $entry;
+
+        $this->reset([
+            'newMedication',
+            'newCumCode',
+            'newIumCode',
+            'newConcentration',
+            'newPharmaceuticalForm',
+            'newUnitMeasure',
+            'newDosage',
+            'newFrequency',
+            'newDuration',
+            'medicationQuery',
+        ]);
+        $this->newQuantity = 1;
+        $this->newTreatmentDays = 30;
         $this->autosave($autosave);
     }
 
@@ -543,6 +662,25 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         }
 
         return CupsProcedure::query()
+            ->active()
+            ->search($query)
+            ->limit(6)
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, MedicationCode>
+     */
+    #[Computed]
+    public function matchingMedications(): Collection
+    {
+        $query = trim($this->medicationQuery);
+
+        if (mb_strlen($query) < 2) {
+            return new Collection;
+        }
+
+        return MedicationCode::query()
             ->active()
             ->search($query)
             ->limit(6)

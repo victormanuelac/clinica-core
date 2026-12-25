@@ -25,14 +25,14 @@ Los sistemas hospitalarios tradicionales fracasan en clínicas pequeñas y media
 
 | Dominio | Control Técnico Obligatorio | Norma / Estándar |
 | :--- | :--- | :--- |
-| **Autenticación y Sesiones** | Contraseñas Argon2id, bloqueo por fuerza bruta, cierre de sesión por inactividad configurable (15–30 min en consultorios compartidos) y MFA opcional/obligatorio para administradores y médicos. | OWASP ASVS / Ley 1581 |
+| **Autenticación y Sesiones** | Contraseñas Argon2id, rate limiting en login/2FA/passkeys/webhooks, cierre de sesión por inactividad configurable (15–30 min en consultorios compartidos), MFA obligatorio en Panel Landlord (`LANDLORD_REQUIRE_MFA=true`) y 2FA TOTP / WebAuthn Passkeys (con soporte a subdominios por clínica) opcionales para usuarios clínicos. | OWASP ASVS / Ley 1581 |
 | **Autorización Multi-Tenant** | `spatie/laravel-permission` con `teams => true` ligado a `tenant_id` + `Policies` obligatorias en cada endpoint y componente Livewire. Validación automática en tests Pest contra acceso cruzado entre clínicas. | Aislamiento SaaS |
-| **Cifrado de Datos Sensibles** | TLS 1.3 en tránsito; AES-256 en reposo (Laravel `encrypted` casts en identificación, notas clínicas, diagnósticos, tokens OAuth2 y API key de Fluvia) + almacenamiento cifrado para PDFs, XML y JSON. | Ley 1581 de 2012 |
+| **Cifrado de Datos Sensibles** | TLS 1.3 en tránsito; AES-256 en reposo (Laravel `encrypted` casts en PII de pacientes, notas clínicas SOAP, fórmulas, órdenes, addenda, consentimientos, tokens OAuth2, credenciales Fluvia y canales de soporte; códigos CIE/CUPS indexados para serialización RIPS) + almacenamiento cifrado para consentimientos `.enc`, XML FEV y JSON RIPS (PDFs clínicos generados al vuelo con `Cache-Control: no-store`). | Ley 1581 de 2012 |
 | **Inmutabilidad y No Repudio** | Al cerrar una evolución se bloquea edición/borrado en capa de dominio y base de datos, se calcula `hash_sha256` canónico y toda corrección posterior se guarda como **Nota Aclaratoria** fechada. | Res. 1995/1999 y Ley 527/1999 |
 | **Auditoría Inmutable** | Registro de eventos `view`, `create`, `sign`, `addendum`, `export`, `rips_submit` en `audit_logs` con `user_id`, `tenant_id`, IP y timestamp. Prohibido incluir PHI/PII en logs de aplicación (`storage/logs`). | Res. 1995/1999 y Res. 839/2017 |
 | **Privacidad hacia Terceros** | **Google Calendar:** solo horario y código genérico de cita (cero cédula/diagnóstico). **Fluvia ERP:** solo tercero fiscal, recaudo y referencia de factura (cero datos clínicos). | Ley 1581 de 2012 |
 | **IA Clínica Segura (Fases Futuras)** | Capa previa de desidentificación (*PII Scrubbing*), contratos *Zero Data Retention*, aviso documentado al paciente, validación final del médico (*human-in-the-loop*) y exclusión de diagnóstico autónomo (evitar clasificación SaMD ante INVIMA). | Art. 23 Res. 1644 de 2026 |
-| **Respaldo y Retención** | Estrategia 3-2-1 con respaldos diarios cifrados en AWS S3 con inmutabilidad (*Object Lock*) y política de conservación legal de **15 años**. | Res. 839 de 2017 |
+| **Respaldo y Retención** | Prohibición de borrado físico de HCE/auditoría y respaldos diarios locales cifrados AES-256 (`docker/scripts/backup-db.sh`, ventana local 35 días); replicación 3-2-1 a AWS S3 con *Object Lock* y archivo central de **15 años** (`🔭` infraestructura cloud productiva). | Res. 839 de 2017 |
 
 ---
 

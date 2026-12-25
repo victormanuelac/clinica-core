@@ -16,6 +16,7 @@ use App\Models\ConsultingRoom;
 use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
+use App\Services\Tenancy\TenantFeatureService;
 use App\Support\Tenancy\TenantContext;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -91,6 +92,8 @@ trait HasUnifiedProfessionalsModule
 
     public string $notes = '';
 
+    public string $schedule_status = 'published';
+
     protected function initUnifiedModule(string $defaultTab = 'directorio'): void
     {
         $user = Auth::user();
@@ -106,6 +109,10 @@ trait HasUnifiedProfessionalsModule
             $this->tab = $defaultTab;
         }
 
+        if ($this->tab === 'jornadas' && ! $this->visitingSpecialistsEnabled()) {
+            $this->tab = 'directorio';
+        }
+
         $this->start_date = now((string) config('clinica.display_timezone', 'America/Bogota'))
             ->addDay()
             ->toDateString();
@@ -117,8 +124,24 @@ trait HasUnifiedProfessionalsModule
         }
     }
 
+    #[Computed]
+    public function visitingSpecialistsEnabled(): bool
+    {
+        $tenant = app(TenantContext::class)->get();
+
+        if ($tenant === null) {
+            return false;
+        }
+
+        return app(TenantFeatureService::class)->hasFeature($tenant, 'visiting_specialists');
+    }
+
     public function setTab(string $tab): void
     {
+        if ($tab === 'jornadas' && ! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
         if (in_array($tab, ['directorio', 'jornadas'], true)) {
             $this->tab = $tab;
         }
@@ -126,6 +149,10 @@ trait HasUnifiedProfessionalsModule
 
     public function scheduleVisitFor(int $professionalId): void
     {
+        if (! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
         $this->authorize('create', SpecialistVisitSchedule::class);
 
         $professional = Professional::query()
@@ -247,6 +274,12 @@ trait HasUnifiedProfessionalsModule
             $rules['name'] = ['required', 'string', 'max:255'];
         } elseif ($this->user_mode === 'existing') {
             $rules['user_id'] = ['required', 'integer'];
+        } elseif ($this->user_mode === 'existing_email') {
+            if (! $this->visitingSpecialistsEnabled()) {
+                abort(403, 'La vinculación de especialistas visitantes multi-clínica no está habilitada en tu plan SaaS actual.');
+            }
+
+            $rules['email'] = ['required', 'email', 'max:255'];
         } else {
             $rules['name'] = ['required', 'string', 'max:255'];
             $rules['email'] = ['required', 'email', 'max:255'];
@@ -315,6 +348,10 @@ trait HasUnifiedProfessionalsModule
 
     public function saveSchedule(SaveVisitScheduleAction $action): void
     {
+        if (! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
         $this->authorize('create', SpecialistVisitSchedule::class);
 
         $validated = $this->validate([
@@ -328,6 +365,7 @@ trait HasUnifiedProfessionalsModule
             'slot_duration_minutes' => ['required', 'integer', 'min:10', 'max:120'],
             'consulting_room' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'schedule_status' => ['required', Rule::in([VisitScheduleStatus::Draft->value, VisitScheduleStatus::Published->value])],
         ]);
 
         $user = Auth::user();
@@ -355,6 +393,8 @@ trait HasUnifiedProfessionalsModule
             default => ['frequency' => 'once', 'label' => 'Jornada única'],
         };
 
+        $initialStatus = VisitScheduleStatus::from($validated['schedule_status']);
+
         $action->handle([
             'professional_id' => (int) $validated['professional_id'],
             'start_date' => $validated['start_date'],
@@ -364,7 +404,7 @@ trait HasUnifiedProfessionalsModule
             'recurrence_rule' => $recurrenceRule,
             'max_slots' => (int) $validated['max_slots'],
             'slot_duration_minutes' => (int) $validated['slot_duration_minutes'],
-            'status' => VisitScheduleStatus::Published,
+            'status' => $initialStatus,
             'consulting_room' => $validated['consulting_room'] ?? null,
             'notes' => $validated['notes'] ?? null,
         ], $user);
@@ -376,8 +416,14 @@ trait HasUnifiedProfessionalsModule
         }
 
         $this->reset(['professional_id', 'end_date', 'notes']);
+        $this->schedule_status = VisitScheduleStatus::Published->value;
 
-        Flux::toast(variant: 'success', text: 'Jornada de especialista visitante publicada.');
+        Flux::toast(
+            variant: 'success',
+            text: $initialStatus === VisitScheduleStatus::Draft
+                ? 'Jornada guardada en borrador.'
+                : 'Jornada de especialista visitante publicada.',
+        );
     }
 
     public function transitionStatus(
@@ -385,6 +431,10 @@ trait HasUnifiedProfessionalsModule
         string $targetStatus,
         TransitionVisitScheduleStatusAction $action,
     ): void {
+        if (! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
         $schedule = SpecialistVisitSchedule::query()->findOrFail($scheduleId);
         $this->authorize('update', $schedule);
 
@@ -401,6 +451,10 @@ trait HasUnifiedProfessionalsModule
 
     public function settleFees(int $scheduleId, SettleVisitingScheduleFeesAction $action): void
     {
+        if (! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
         $schedule = SpecialistVisitSchedule::query()->findOrFail($scheduleId);
         $this->authorize('settleFees', $schedule);
 

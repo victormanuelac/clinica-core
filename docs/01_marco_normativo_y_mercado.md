@@ -12,9 +12,9 @@ El software clínico en Colombia no es un simple gestor documental: opera sobre 
 
 | Norma | Alcance Principal | Impacto Directo en el Software |
 | :--- | :--- | :--- |
-| **Ley 23 de 1981** | Código de Ética Médica. Define la historia clínica como documento privado, sometido a reserva. | Control estricto de acceso por rol y relación médico-paciente; bitácora auditable de quién consulta o imprime cada registro. |
+| **Ley 23 de 1981** | Código de Ética Médica. Define la historia clínica como documento privado, sometido a reserva. | Control de acceso por rol y aislamiento multi-tenant + bitácora auditable de consulta e impresión (restricción individual por relación médico-paciente `🔭` fase posterior). |
 | **Resolución 1995 de 1999** | Normas para el manejo de la Historia Clínica (integralidad, secuencialidad, racionalidad científica, disponibilidad, oportunidad). | Evoluciones **inmutables** una vez cerradas/firmadas; correcciones permitidas únicamente mediante **notas aclaratorias** anexadas con fecha, hora y autor. |
-| **Resolución 839 de 2017** | Modifica tiempos de retención y conservación documental de la historia clínica. | Retención mínima de **15 años** (5 años en archivo de gestión + 10 años en archivo central), con respaldo seguro y trazabilidad para casos especiales de retención extendida. |
+| **Resolución 839 de 2017** | Modifica tiempos de retención y conservación documental de la historia clínica. | Prohibición de borrado físico de HCE/auditoría y respaldos cifrados AES-256 (`docker/scripts/backup-db.sh`); archivado cloud de **15 años** (5 gestión + 10 central) en AWS S3 Object Lock `🔭` infraestructura productiva. |
 | **Ley 527 de 1999** | Comercio electrónico, mensajes de datos y firmas digitales/electrónicas. | Garantía de autenticidad, integridad (hash criptográfico SHA-256 por atención firmada) y no repudio de evoluciones, fórmulas y consentimientos informados. |
 | **Ley Estatutaria 1581 de 2012 y Decreto 1377 de 2013** | Protección de Datos Personales (Habeas Data). Clasifica los datos de salud como **datos sensibles**. | Autorización previa y expresa del titular, cifrado en reposo y en tránsito, minimización de datos hacia servicios de terceros (Google Calendar, ERP Fluvia, IA) y cero PHI/PII en logs técnicos. |
 | **Resolución 3100 de 2019** | Sistema Único de Habilitación (SUH) y Registro Especial de Prestadores de Servicios de Salud (REPS). | Registro obligatorio del código **REPS** de cada sede/IPS, soporte a consentimientos informados, identificación del profesional (ReTHUS) y evidencias para auditoría de habilitación. |
@@ -33,7 +33,7 @@ Para asegurar calidad clínica, comparabilidad epidemiológica y preparación in
 * **Terminologías Clínicas Estandarizadas:**
   * **CUPS:** Clasificación Única de Procedimientos en Salud (obligatoria en Colombia).
   * **CUM / IUM / DCI:** Identificación estandarizada de medicamentos por denominación común internacional y código sanitario.
-  * **SNOMED CT y LOINC (preparación extensible):** Campos preparados para mapeo de hallazgos clínicos y resultados de laboratorio orientados a HL7 FHIR R4.
+  * **SNOMED CT y LOINC (`🔭` Fase 4):** Mapeo extensible de hallazgos clínicos y resultados de laboratorio planificado para la fase de interoperabilidad HL7 FHIR R4.
 * **Seguridad del Paciente (Metas Internacionales OMS):**
   * Identificación inequívoca con doble verificador (tipo/número de documento + nombre completo y fecha de nacimiento).
   * Banner persistente de **alergias, alertas clínicas y medicamentos activos** visible en toda la consulta.

@@ -144,9 +144,13 @@ readonly class HttpMuvClient implements MuvClientInterface
             $bearer = $resolvedToken;
         }
 
-        $endpoint = $transmission->operation_type === RipsOperationType::RipsSinFactura
-            ? '/api/PaquetesFevRips/CargarRipsSinFactura'
-            : '/api/PaquetesFevRips/CargarFevRips';
+        $endpoint = match ($transmission->operation_type) {
+            RipsOperationType::RipsSinFactura => '/api/PaquetesFevRips/CargarRipsSinFactura',
+            RipsOperationType::NotaAjuste => '/api/PaquetesFevRips/CargarNotaAjuste',
+            RipsOperationType::NotaCredito => '/api/PaquetesFevRips/CargarNC',
+            RipsOperationType::NotaDebito => '/api/PaquetesFevRips/CargarND',
+            default => '/api/PaquetesFevRips/CargarFevRips',
+        };
 
         return Http::baseUrl($baseUrl)
             ->acceptJson()

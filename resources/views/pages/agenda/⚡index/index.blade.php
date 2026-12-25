@@ -70,14 +70,22 @@
                 </x-slot:header>
 
                 <form wire:submit="bookAppointment" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <x-stark-select name="patient_id" wire:model="patient_id" label="Paciente" required>
-                        <option value="">Seleccione un paciente</option>
-                        @foreach ($this->patients as $patient)
-                            <option value="{{ $patient->id }}">
-                                {{ $patient->document_type->value }} {{ $patient->document_number_encrypted }} · {{ $patient->full_name_encrypted }}
-                            </option>
-                        @endforeach
-                    </x-stark-select>
+                    <div class="space-y-1.5">
+                        <x-stark-input
+                            name="patientSearch"
+                            wire:model.live.debounce.200ms="patientSearch"
+                            label="Buscar paciente (cédula o nombre)"
+                            placeholder="Ej. 1020304050 o María..."
+                        />
+                        <x-stark-select name="patient_id" wire:model="patient_id" label="Paciente" required>
+                            <option value="">Seleccione un paciente ({{ $this->patients->count() }})</option>
+                            @foreach ($this->patients as $patient)
+                                <option value="{{ $patient->id }}">
+                                    {{ $patient->document_type->value }} {{ $patient->document_number_encrypted }} · {{ $patient->full_name_encrypted }}
+                                </option>
+                            @endforeach
+                        </x-stark-select>
+                    </div>
 
                     <x-stark-select name="professional_id" wire:model.live="professional_id" label="Profesional" required>
                         <option value="">Seleccione un profesional</option>
@@ -341,7 +349,7 @@
 
     {{-- Bloque inferior: Google Calendar OAuth2 + Jornadas de visitantes --}}
     <div class="grid gap-5 lg:grid-cols-2">
-        @if ($this->ownProfessional)
+        @if ($this->googleCalendarEnabled && $this->ownProfessional)
             @php
                 $calendarSync = $this->ownCalendarSync;
             @endphp
@@ -388,6 +396,7 @@
             </x-stark-card>
         @endif
 
+        @if ($this->visitingSpecialistsEnabled)
         <x-stark-card>
             <x-slot:header>
                 <div class="flex items-center justify-between">
@@ -423,6 +432,7 @@
                 @endforelse
             </div>
         </x-stark-card>
+        @endif
     </div>
 
     {{-- Drawer lateral de detalle y reprogramación --}}

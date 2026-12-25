@@ -1,7 +1,7 @@
 # 02. Arquitectura del Sistema, Flujos Operativos y Modelo Entidad-Relación (MER)
 
 **Proyecto:** App Clínica Multi-Tenant (Colombia)  
-**Stack Base:** PHP 8.4+ / Laravel, MySQL 8.4 LTS, Redis + Laravel Horizon, Livewire + `livewire/blaze` + Tailwind CSS  
+**Stack Base:** PHP 8.3+ en `composer.json` (Docker/CI en PHP 8.5) / Laravel 13, MySQL 8.4 LTS, Redis 7 + Laravel Horizon, Livewire 4 + `livewire/blaze` + Tailwind CSS 4  
 **Integración Administrativa:** Fluvia ERP (aplicación externa vía API v1 + Webhooks HMAC)
 
 ---
@@ -12,7 +12,7 @@
 2. **Patrón BFF (Backend for Frontend):** El navegador jamás se comunica directamente con la API de Fluvia, Google Calendar, DIAN o el MUV. Toda integración se orquesta servidor-a-servidor con tokens cifrados y colas asíncronas.
 3. **Resiliencia Clínica:** Ninguna caída de servicios externos (MUV, DIAN, Google Calendar o Fluvia) puede bloquear la atención de un paciente ni el cierre de una historia clínica.
 4. **Inmutabilidad Auditada:** Las evoluciones clínicas firmadas no admiten `UPDATE` ni `DELETE`; toda corrección crea una nota aclaratoria vinculada.
-5. **Escalabilidad a Urgencias sin Refactorización:** El modelo central `CLINICAL_ENCOUNTER` contempla tipo de atención extensible (`outpatient`, `telemedicine`, `emergency_future`) y campos opcionales de triage/ubicación.
+5. **Escalabilidad a Urgencias sin Refactorización:** El modelo central `CLINICAL_ENCOUNTER` contempla tipo de atención extensible (`outpatient`, `telemedicine`, `teleorientation`, `emergency_future`) y campos opcionales de triage/ubicación.
 
 ---
 
@@ -94,7 +94,7 @@ flowchart TB
 
 El MVP no habilita pantallas de urgencias, pero el MER evita costosas reescrituras posteriores mediante cuatro decisiones estructurales:
 1. **`CLINICAL_ENCOUNTER.encounter_type`:** Enum preparado (`outpatient`, `telemedicine`, `teleorientation`, `emergency_future`), diferenciando `telemedicine` (teleconsulta con prescripción habilitada) de `teleorientation` (sin prescripción médica según Res. 1644 de 2026).
-2. **Campos opcionales en atención:** `triage_level` (nullable, niveles I a V), `arrival_mode` (nullable) y `location_unit_id` (consultorio hoy; box/camilla de observación en el futuro).
+2. **Campos opcionales en atención:** `triage_level` (nullable, niveles I a V), `arrival_mode` (nullable) y `location_unit` (consultorio hoy; box/camilla de observación en el futuro).
 3. **Desacoplamiento de admisión vs. cita:** `appointment_id` es `nullable` en `CLINICAL_ENCOUNTER`, permitiendo crear atenciones de urgencias que no provienen de una cita previa.
 4. **Motor JSON RIPS extensible:** La estructura de serialización soporta activar los nodos `urgencias` y `hospitalizacion` sin cambiar la tabla de transmisiones ni el flujo de obtención del `CUV`.
 
@@ -106,7 +106,7 @@ El MVP no habilita pantallas de urgencias, pero el MER evita costosas reescritur
 > - **Tablas operativas clínicas:** `consulting_rooms` + `consulting_room_professional` (`/consultorios`), `clinic_schedule_settings` (`/agenda/ajustes`), `payer_contract_tariffs` (tarifarios SOAT/ISS/convenio/particular por CUPS vinculados a `payer_contracts`), `medication_codes` (catálogo normativo CUM/IUM/DCI), `erp_connections` (credenciales cifradas BFF por tenant hacia Fluvia ERP, desacopladas de `tenants`), `clinical_document_tokens` (verificación pública QR sin PHI) y `passkeys` (autenticación WebAuthn).
 > - **Capa Landlord SaaS y Facturación Automatizada (dominio central `tenant:central`, Cero PHI):** `saas_plans`, `tenant_subscriptions`, `saas_invoices`, `landlord_billing_connections` (cuenta Fluvia del Operador SaaS, separada de `erp_connections`), `landlord_billing_sync_logs` y `landlord_audit_logs`. Incluye bloqueo HTTP `423 Locked` para clínicas en estado `suspended`, enforcement de cuotas (`TenantQuotaService`) y feature flags (`EnsureTenantFeatureEnabled`), webhook `POST /api/webhooks/fluvia-saas` (HMAC-SHA256 + anti-replay + idempotencia) y ciclo automático diario (`clinica:saas-billing-cycle` y `clinica:saas-reconcile-fluvia`).
 > - **Centro de Soporte Clínico S1, S2, S3 y S5 (Cero PHI; S4 Asistente IA `🔭 diferido`):** `support_tickets`, `support_ticket_messages`, `support_ticket_attachments` (disco privado `local`, anti-PHI, EXIF strip, URL firmada y purga `clinica:support-purge-attachments`), `support_sensitive_verifications` (confirmación correo `AdminIps`), `support_nps_responses`, `platform_incidents` + `platform_incident_tenants` (banner *«Me afecta»* + `/estado` + `/api/status` sin PHI), `help_articles` (drawer contextual por ruta/rol/plan + onboarding IPS 6 pasos), `tenant_support_channels` (Telegram y WhatsApp Business cifrados a decisión del `AdminIps`, avisos sin cuerpo ni PHI en cola `integrations`) y `support_suggestions` + `support_suggestion_votes` (tablero comunitario moderado y anónimo). Incluye `AssignRequestCorrelationId` (`X-Request-Id`), diagnóstico técnico sin PHI en `/landlord/soporte` y monitoreo proactivo `clinica:support-proactive-check`.
-> - **Inmutabilidad y búsqueda:** `audit_logs`, `landlord_audit_logs`, `clinical_addenda`, `informed_consents`, `clinical_evolutions` firmadas y `clinical_encounters` cerradas se protegen con **triggers SQL** (`BEFORE UPDATE` / `BEFORE DELETE`) en MySQL 8.4 y SQLite, e índices `FULLTEXT` en `diagnosis_codes` y `cups_procedures`. Los módulos administrativos `/usuarios`, `/medicos`, `/consultorios` y `/agenda/general` operan bajo `BelongsToTenant` + Spatie `teams`.
+> - **Inmutabilidad y búsqueda:** `audit_logs`, `landlord_audit_logs`, `clinical_addenda`, `informed_consents`, `clinical_evolutions` firmadas, `clinical_encounters` cerradas, `clinical_diagnoses` y `clinical_procedures` de atenciones cerradas se protegen con **triggers SQL** (`BEFORE UPDATE` / `BEFORE DELETE`) en MySQL 8.4 y SQLite, e índices `FULLTEXT` en `diagnosis_codes` y `cups_procedures` explotados por `MATCH ... AGAINST` en MySQL. Los catálogos globales (`diagnosis_codes`, `cups_procedures`, `medication_codes`) son de **solo consulta** en las clínicas (`/catalogos`) y se administran exclusivamente desde `/landlord/catalogos` o `clinica:import-catalogs`. Los módulos administrativos `/usuarios`, `/medicos`, `/consultorios` y `/agenda/general` operan bajo `BelongsToTenant` + Spatie `teams`.
 
 ```mermaid
 erDiagram
@@ -128,9 +128,8 @@ erDiagram
     PROFESSIONAL ||--o{ CLINICAL_ENCOUNTER : responsable
     CLINICAL_ENCOUNTER ||--o{ CLINICAL_EVOLUTION : contiene
     CLINICAL_EVOLUTION ||--o{ CLINICAL_ADDENDUM : aclara
-    CLINICAL_ENCOUNTER ||--o{ ENCOUNTER_DIAGNOSIS : diagnostica
-    CLINICAL_ENCOUNTER ||--o{ ENCOUNTER_PROCEDURE : ejecuta
-    CLINICAL_ENCOUNTER ||--o{ PRESCRIPTION : formula
+    CLINICAL_ENCOUNTER ||--o{ CLINICAL_DIAGNOSIS : diagnostica
+    CLINICAL_ENCOUNTER ||--o{ CLINICAL_PROCEDURE : ejecuta
     CLINICAL_ENCOUNTER ||--o{ INFORMED_CONSENT : soporta
 
     TENANT ||--o{ CONTRATO_PAGADOR : suscribe
@@ -157,9 +156,11 @@ erDiagram
         bigint id PK
         bigint tenant_id FK
         bigint user_id FK
+        string document_type
+        string document_number
         string rethus_number
         string specialty
-        enum contract_type "planta | visitante_recurrente"
+        enum contract_type "staff | visiting_specialist"
         decimal fee_percentage
         decimal fixed_visit_fee
     }
@@ -229,8 +230,9 @@ erDiagram
         bigint patient_id FK
         bigint professional_id FK
         bigint appointment_id FK "nullable para urgencias futuras"
-        enum encounter_type "outpatient | telemedicine | emergency_future"
+        enum encounter_type "outpatient | telemedicine | teleorientation | emergency_future"
         tinyint triage_level "nullable 1-5"
+        string location_unit "nullable"
         string attention_purpose_code
         string external_cause_code
         string modality_code
@@ -247,6 +249,8 @@ erDiagram
         text objective_encrypted
         text analysis_encrypted
         text plan_encrypted
+        text prescriptions_encrypted
+        text orders_encrypted
         json vital_signs
         boolean is_locked
         timestamp signed_at
