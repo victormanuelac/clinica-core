@@ -18,7 +18,7 @@
                     wire:loading.attr="disabled"
                     data-test="queue-muv-btn"
                 >
-                    Validar pendientes en MUV
+                    Validar facturas pendientes en MUV
                 </x-stark-button>
             @endcan
         </div>
@@ -61,7 +61,7 @@
                 </div>
             </x-slot:header>
 
-            <form wire:submit="generatePrevalidation" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <form wire:submit="generatePrevalidation" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <x-stark-select name="encounter_id" wire:model="encounter_id" label="Atención clínica" required>
                     <option value="">Seleccione una atención</option>
                     @foreach ($this->encounters as $encounter)
@@ -78,6 +78,8 @@
                 </x-stark-select>
 
                 <x-stark-input name="note_number" wire:model="note_number" label="Número de nota (si aplica)" placeholder="RS-00001" />
+
+                <x-stark-input name="invoice_subtotal" type="number" min="1" step="0.01" wire:model="invoice_subtotal" label="Valor a facturar si falta tarifa (COP)" />
 
                 <div class="flex items-end justify-end">
                     <x-stark-button type="submit" variant="brand" data-test="generate-rips-btn">
@@ -131,6 +133,8 @@
                             <td class="px-4 py-3 align-top">
                                 @if ($transmission->muv_status === \App\Enums\MuvStatus::Validated)
                                     <x-status-badge variant="success">Radicable con CUV</x-status-badge>
+                                @elseif ($transmission->muv_status === \App\Enums\MuvStatus::Superseded)
+                                    <x-status-badge variant="neutral">No aplica</x-status-badge>
                                 @elseif ($semaphore !== null)
                                     <x-status-badge :variant="$semaphore['badge_variant']">{{ $semaphore['label'] }}</x-status-badge>
                                 @else

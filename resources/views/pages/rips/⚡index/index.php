@@ -12,6 +12,7 @@ use App\Actions\Rips\QueueRipsForMuvAction;
 use App\Actions\Rips\RequeueRipsTransmissionAction;
 use App\Enums\ClinicPermission;
 use App\Enums\DianInvoiceStatus;
+use App\Enums\EncounterStatus;
 use App\Enums\MuvStatus;
 use App\Enums\RipsOperationType;
 use App\Models\ClinicalEncounter;
@@ -26,6 +27,7 @@ use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -37,6 +39,8 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     public string $operation_type = 'fev_rips';
 
     public string $note_number = '';
+
+    public string $invoice_subtotal = '';
 
     public ?int $selectedTransmissionId = null;
 
@@ -79,6 +83,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
             'encounter_id' => ['required', 'integer'],
             'operation_type' => ['required', 'string'],
             'note_number' => ['nullable', 'string', 'max:40'],
+            'invoice_subtotal' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
         ]);
 
         $user = Auth::user();
@@ -92,7 +97,12 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $invoice = $encounter->healthInvoices()->latest('id')->first();
 
         if ($operationType === RipsOperationType::FevRips && ! $invoice instanceof HealthInvoice) {
-            $invoice = $invoiceIssuer->handle($encounter, $user);
+            $subtotal = $validated['invoice_subtotal'] ?? null;
+            $invoice = $invoiceIssuer->handle(
+                $encounter,
+                $user,
+                $subtotal !== null && $subtotal !== '' ? (float) $subtotal : null,
+            );
         }
 
         $transmission = $action->handle(
@@ -148,6 +158,8 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
 
         $pending = RipsTransmission::query()
             ->where('muv_status', MuvStatus::Prevalidated)
+            // Los RIPS sin factura exigen decisión explícita: el borrador automático podría facturarse después.
+            ->where('operation_type', '!=', RipsOperationType::RipsSinFactura)
             ->orderBy('id')
             ->limit(25)
             ->get();
@@ -155,15 +167,19 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
         $processed = 0;
 
         foreach ($pending as $transmission) {
-            $queuer->handle($transmission, $user);
-            $processed++;
+            try {
+                $queuer->handle($transmission, $user);
+                $processed++;
+            } catch (ValidationException $exception) {
+                $this->addError('encounter_id', $exception->getMessage());
+            }
         }
 
         Flux::toast(
             variant: $processed > 0 ? 'success' : 'info',
             text: $processed > 0
                 ? sprintf('Se procesaron %d transmisiones pre-validadas hacia el MUV.', $processed)
-                : 'No hay transmisiones pre-validadas pendientes por enviar al MUV.',
+                : 'No hay transmisiones con factura pendientes. Los RIPS sin factura se envían uno a uno.',
         );
     }
 
@@ -333,7 +349,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     {
         $pendingTransmissions = RipsTransmission::query()
             ->with(['healthInvoice'])
-            ->where('muv_status', '!=', MuvStatus::Validated)
+            ->whereNotIn('muv_status', MuvStatus::settled())
             ->get();
         $atRisk = 0;
 
@@ -399,6 +415,7 @@ return new #[Title('FEV-RIPS Resolución 948 / 2026')] class extends Component
     {
         return ClinicalEncounter::query()
             ->with(['patient', 'payerContract', 'healthInvoices'])
+            ->where('status', EncounterStatus::ClosedSigned)
             ->latest('opened_at')
             ->limit(60)
             ->get();

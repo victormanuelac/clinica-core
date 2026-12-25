@@ -1,13 +1,13 @@
 <section
     class="flex w-full flex-col gap-6"
-    @if (! $encounter->isClosed())
+    @can('update', $encounter)
         wire:poll.15s="autosave"
-    @endif
+    @endcan
 >
     @php
         $patient = $encounter->patient;
         $hasAllergies = $patient !== null && is_string($patient->allergies_encrypted) && trim($patient->allergies_encrypted) !== '';
-        $isLocked = $encounter->isClosed();
+        $isLocked = auth()->user()?->cannot('update', $encounter) ?? true;
     @endphp
 
     <div class="flex flex-wrap items-start justify-between gap-4 border-b-[2.5px] border-stark-dark pb-4">
@@ -88,6 +88,12 @@
     @if ($draftSavedMessage !== '' && ! $isLocked)
         <div role="status" class="rounded-[6px] border-2 border-stark-success bg-stark-success-bg px-4 py-3 text-xs font-semibold text-stark-success">
             {{ $draftSavedMessage }}
+        </div>
+    @endif
+
+    @if ($isLocked && ! $encounter->isClosed())
+        <div role="status" class="rounded-[6px] border-2 border-stark-border bg-stark-surface2 px-4 py-3 text-xs font-semibold text-stark-text" data-test="hce-read-only">
+            Solo lectura: únicamente {{ $encounter->professional?->user?->name ?? 'el profesional responsable' }} puede editar y firmar esta atención.
         </div>
     @endif
 

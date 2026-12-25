@@ -75,6 +75,7 @@ readonly class RipsDeadlineAlertService
                 ->with(['encounter.payerContract'])
                 ->whereNull('health_invoice_id')
                 ->where('operation_type', RipsOperationType::RipsSinFactura->value)
+                ->where('muv_status', '!=', MuvStatus::Superseded->value)
                 ->where(function ($query): void {
                     $query->where('muv_status', '!=', MuvStatus::Validated->value)
                         ->orWhereNull('cuv_code');

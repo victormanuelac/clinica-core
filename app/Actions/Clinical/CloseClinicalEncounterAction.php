@@ -17,6 +17,7 @@ use App\Models\RipsTransmission;
 use App\Models\User;
 use App\Services\Tenancy\TenantFeatureService;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -51,6 +52,10 @@ readonly class CloseClinicalEncounterAction
                 throw ValidationException::withMessages([
                     'encounter' => 'Esta atención clínica ya fue firmada y cerrada previamente.',
                 ]);
+            }
+
+            if (! $lockedEncounter->isResponsibility($actor)) {
+                throw new AuthorizationException('Solo el profesional responsable puede firmar y cerrar esta atención clínica.');
             }
 
             $evolution = ClinicalEvolution::query()

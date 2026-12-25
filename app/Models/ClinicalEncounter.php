@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DianInvoiceStatus;
 use App\Enums\EncounterStatus;
 use App\Enums\EncounterType;
+use App\Enums\MuvStatus;
+use App\Enums\RipsOperationType;
 use App\Models\Concerns\BelongsToTenant;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClinicalEncounterFactory;
@@ -123,6 +126,34 @@ class ClinicalEncounter extends Model
     public function isClosed(): bool
     {
         return $this->status === EncounterStatus::ClosedSigned;
+    }
+
+    /**
+     * Solo el profesional responsable documenta y firma su atención (Res. 1995/1999, Ley 527/1999).
+     */
+    public function isResponsibility(User $user): bool
+    {
+        $professional = $this->professional;
+
+        return $professional !== null && $professional->user_id === $user->id;
+    }
+
+    public function hasAcceptedHealthInvoice(): bool
+    {
+        return $this->healthInvoices()
+            ->where('dian_status', DianInvoiceStatus::Accepted->value)
+            ->exists();
+    }
+
+    /**
+     * La atención ya fue enviada (o está en cola) al MUV como RIPS sin factura.
+     */
+    public function isReportedWithoutInvoice(): bool
+    {
+        return $this->ripsTransmissions()
+            ->where('operation_type', RipsOperationType::RipsSinFactura->value)
+            ->whereIn('muv_status', [MuvStatus::Queued->value, MuvStatus::Validated->value])
+            ->exists();
     }
 
     /**

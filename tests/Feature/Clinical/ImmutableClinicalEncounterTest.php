@@ -169,7 +169,9 @@ test('closing encounter requires SOAP content and at least one diagnosis, and re
         $doctorA->assignRole(ClinicRole::Medico->value);
         $auditorA->assignRole(ClinicRole::Auditor->value);
 
-        $encounter = ClinicalEncounter::factory()->for($tenantA)->create();
+        $encounter = ClinicalEncounter::factory()->for($tenantA)->create([
+            'professional_id' => Professional::factory()->for($tenantA)->create(['user_id' => $doctorA->id])->id,
+        ]);
         ClinicalEvolution::factory()->for($tenantA)->create([
             'encounter_id' => $encounter->id,
             'chief_complaint_encrypted' => null,

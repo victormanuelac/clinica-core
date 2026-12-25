@@ -302,7 +302,7 @@ erDiagram
         enum operation_type "fev_rips | rips_sin_factura | nota_ajuste | nota_credito | nota_debito"
         string rips_version "res_948_2026"
         string json_storage_path
-        enum muv_status "pending | prevalidated | queued | validated | rejected"
+        enum muv_status "pending | prevalidated | queued | validated | rejected | superseded"
         string cuv_code "Codigo Unico de Validacion"
         timestamp validated_at
         int attempt_count

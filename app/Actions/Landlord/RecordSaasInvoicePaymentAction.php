@@ -43,7 +43,8 @@ readonly class RecordSaasInvoicePaymentAction
             $total = (float) $locked->total_cop;
             $newPaid = $markFullPaid
                 ? $total
-                : min($total, max(0.0, (float) $locked->paid_cop + max(0.0, (float) ($paidAmount ?? 0.0))));
+                // Fluvia informa siempre el total pagado ACUMULADO (webhook y /estado): nunca se suma al valor local.
+                : min($total, max((float) $locked->paid_cop, (float) ($paidAmount ?? 0.0)));
 
             $isFullyPaid = $newPaid >= $total;
             $now = now()->utc();
