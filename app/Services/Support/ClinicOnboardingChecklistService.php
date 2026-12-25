@@ -60,7 +60,14 @@ readonly class ClinicOnboardingChecklistService
 
         $hasIntegration = ! $needsIntegration
             || ErpConnection::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('is_active', true)->exists()
-            || CalendarSync::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('status', 'active')->exists();
+            || CalendarSync::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('sync_enabled', true)
+                ->where(function ($query): void {
+                    $query->whereNotNull('refresh_token_encrypted')
+                        ->orWhereNotNull('access_token_encrypted');
+                })
+                ->exists();
 
         $hasFirstClinicalOrRips = ClinicalEncounter::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)

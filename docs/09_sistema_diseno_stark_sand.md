@@ -86,7 +86,7 @@ Las fuentes se cargan vía `@fonts` en `vite.config.js` (sin dependencias de CDN
 
 ## 5. Forma, Sombras y Movimiento
 
-* **Sombras:** `shadow-brutal-sm` (`2px 2px 0 #1C1008`), `shadow-brutal` (`3px 3px 0 #1C1008`), `shadow-brutal-btn` (`4px 4px 0 #1C1008`), `shadow-brutal-lg` (`5px 5px 0 #1C1008`), `shadow-brutal-top` (`0 -3px 0 #1C1008`).
+* **Sombras:** `shadow-brutal-sm` (`2px 2px 0 #1C1008`), `shadow-brutal` (`3px 3px 0 #1C1008`), `shadow-brutal-btn` (`4px 4px 0 #1C1008`), `shadow-brutal-lg` (`5px 5px 0 #1C1008`), `shadow-brutal-top` (`0 -3px 0 #1C1008`), `shadow-brutal-accent` (`3px 3px 0 var(--color-marca-clinica)`).
 * **Radios:** `6px` (`rounded-[6px]`) en botones y tarjetas, `rounded-sm` en inputs/selects, `rounded-xs` en badges. Regla anidada: `radio interno = radio externo − padding` (mínimo `4px`).
 * **Espaciado:** grilla estricta de `4px` (`gap-*` entre hermanos).
 * **Movimiento:**
@@ -108,6 +108,7 @@ Antes de crear HTML ad-hoc, reutilizar los componentes propios de Stark Sand o l
 | `<x-stark-input>` / `<x-stark-select>` | Campos de formulario accesibles | Emiten `<label for>`, enlazan errores de `$errors` y `hint` vía `aria-describedby`, borde `stark-danger` si hay error. |
 | `<x-stark-search>` | Buscador rápido de listados y catálogos | `aria-label` por defecto, foco `shadow-brutal-sm`. |
 | `<x-stark-modal>` | Diálogos y confirmaciones críticas | `role="dialog"`, `aria-modal="true"`, cierre con `Escape` y foco contenido. |
+| `<x-stark-validation-summary>` | Resumen accesible de errores de formulario | Consolida `$errors` en bloque `role="alert"` de alto contraste Stark Sand. |
 | `<x-status-badge>` | Estados clínicos, RIPS y agenda | Mayúsculas `font-display`, borde `2px` `stark-dark`, `shadow-brutal-sm`, contraste calculado con `App\Support\Ui\ContrastColor`. |
 | `<flux:*>` (Edición Free) | Navegación sidebar, toast, tablas, OTP y modales Fortify | Estilizados mediante tokens `@theme` en `resources/css/app.css`. Prohibido usar componentes Flux Pro o `fold: true` de Blaze sobre datos de usuario/paciente. |
 

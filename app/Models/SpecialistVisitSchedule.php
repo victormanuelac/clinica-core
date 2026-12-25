@@ -102,9 +102,28 @@ class SpecialistVisitSchedule extends Model
             ->count();
     }
 
+    public function occupiedSlotsCountForDate(CarbonImmutable $localDate, ?string $timezone = null): int
+    {
+        $tz = $timezone ?? (string) config('clinica.display_timezone', 'America/Bogota');
+        $day = $localDate->setTimezone($tz);
+
+        return $this->appointments()
+            ->where('status', '!=', AppointmentStatus::Cancelled->value)
+            ->whereBetween('starts_at', [
+                $day->startOfDay()->utc(),
+                $day->endOfDay()->utc(),
+            ])
+            ->count();
+    }
+
     public function remainingSlots(): int
     {
         return max(0, $this->max_slots - $this->occupiedSlotsCount());
+    }
+
+    public function remainingSlotsForDate(CarbonImmutable $localDate, ?string $timezone = null): int
+    {
+        return max(0, $this->max_slots - $this->occupiedSlotsCountForDate($localDate, $timezone));
     }
 
     /**

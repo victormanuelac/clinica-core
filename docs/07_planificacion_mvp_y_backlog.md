@@ -1,7 +1,7 @@
 # 07. Planificación del Desarrollo y Backlog del MVP
 
 **Duración estimada del MVP:** 16 semanas (Sprint 0 de fundación + 8 Sprints de 2 semanas)  
-**Stack de implementación:** PHP 8.4+ / Laravel, MySQL 8.4 LTS, Redis + Horizon, Livewire + `livewire/blaze` + Tailwind CSS, `spatie/laravel-permission` (`teams => true`), Pest + Larastan + Pint, asistido localmente por Laravel Boost.
+**Stack de implementación:** PHP 8.3+ en `composer.json` (Docker/CI en PHP 8.5) / Laravel 13, MySQL 8.4 LTS, Redis 7 + Horizon, Livewire 4 + `livewire/blaze` + Tailwind CSS 4, `spatie/laravel-permission` (`teams => true`), Pest + Larastan (nivel 7) + Pint, asistido localmente por Laravel Boost.
 
 ---
 
@@ -80,7 +80,7 @@
 
 | Sprint | Semanas | Foco Principal | Entregables Verificables |
 | :--- | :---: | :--- | :--- |
-| **Sprint 0** | Sem 1–2 | Fundación Técnica y CI/CD | Repo `clinica-core`, Laravel Boost + `.ai/guidelines/`, GitHub Actions (Pint, Larastan, Pest), `tests/ArchTest.php`, migraciones `tenants`, `spatie/laravel-permission` (`teams => true`) y `audit_logs`. |
+| **Sprint 0** | Sem 1–2 | Fundación Técnica y CI/CD | Repo `clinica-core`, Laravel Boost + `.ai/guidelines/`, GitHub Actions (Pint, Larastan nivel 7, Pest), `tests/Feature/ArchTest.php`, migraciones `tenants`, `spatie/laravel-permission` (`teams => true`) y `audit_logs`. |
 | **Sprint 1** | Sem 3–4 | Núcleo Multi-Tenant y Pacientes | HU-01, HU-02, HU-03: login por subdominio, catálogos CIE-10/11 y CUPS, contratos CUCON, registro de pacientes con cifrado PHI y lector PDF417/QR. |
 | **Sprint 2** | Sem 5–6 | Agenda y Especialistas Visitantes | HU-04 (base), HU-05: agenda visual Livewire, jornadas recurrentes de especialistas visitantes con bloqueo transaccional de cupos y paleta `Ctrl+K`. |
 | **Sprint 3** | Sem 7–8 | Google Calendar Sync y HCE Parte 1 | HU-04 (OAuth2 completo sin PHI), HU-06: pantalla HCE en 3 columnas (contexto, alergias, SOAP, signos vitales, autoguardado). |
@@ -99,7 +99,7 @@
 * **Asesoría puntual externa (por horas):** Especialista normativo/facturación en salud (validación de casos reales FEV-RIPS Res. 948/2026 antes de piloto) y un médico aliado para pruebas de usabilidad.
 
 ### Definition of Done (DoD) Obligatorio por Historia de Usuario
-1. Código PHP con `declare(strict_types=1)`, type hints completos y Patrón de 5 Pasos (`Action` + `FormRequest` + `Policy`).
+1. Código PHP con `declare(strict_types=1)`, type hints completos y Patrón de 5 Pasos (`Action` readonly + validación en componente Livewire MFC / controlador + `Policy`).
 2. Tests Pest en verde (Feature + Unit + caso negativo de aislamiento entre tenants) con cobertura `>= 80%`.
 3. `./vendor/bin/pint --test` y `./vendor/bin/phpstan analyse` sin errores.
 4. Verificación de cero PHI/PII en logs, Google Calendar y payloads hacia Fluvia.

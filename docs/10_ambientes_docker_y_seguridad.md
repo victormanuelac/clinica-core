@@ -165,7 +165,7 @@ Todos los stacks (`dev`, `test`, `prod` y `shared`) fijan límites explícitos d
 |---|---|---|---|---|
 | `app` (PHP-FPM) | `1.5` CPU / `1024m` | `1.5` CPU / `768m` | `2.0` CPU / `1024m` | `128` |
 | `horizon` | `1.0` CPU / `512m` | `1.0` CPU / `512m` | `1.5` CPU / `768m` | `128` |
-| `scheduler` | Opcional CLI | Opcional CLI | `0.5` CPU / `256m` | `64` |
+| `scheduler` | Opcional CLI | Opcional CLI | `0.25` CPU / `256m` | `64` |
 | `db` (`mysql:8.4`) | `1.5` CPU / `1024m` | `1.5` CPU / `1024m` | `2.0` CPU / `1536m` | `256` |
 | `redis` | `0.5` CPU / `256m` | `0.5` CPU / `256m` | `0.5` CPU / `384m` | `64` |
 | `nginx` | `0.5` CPU / `128m` | `0.5` CPU / `128m` | `0.5` CPU / `128m` | `64` |
@@ -173,14 +173,14 @@ Todos los stacks (`dev`, `test`, `prod` y `shared`) fijan límites explícitos d
 
 1. **Contenedores sin privilegios:** usuario `appuser` (`uid 1000`), `no-new-privileges:true`, `cap_drop: [ALL]` en target `prod`, `php_admin_value[disable_functions]` en `docker/8.5/php-fpm-pool.conf` (aislado a FPM web sin afectar Horizon CLI) y `expose_php = Off` en `docker/8.5/php-prod.ini`.
 2. **Aislamiento de red en producción:** `db` y `redis` operan exclusivamente dentro de la red Docker `internal: true` sin puertos expuestos al host; `app` y `horizon` se conectan a `clinica_internal` (acceso a DB/Redis) y `clinica_edge` (salida controlada a Fluvia ERP, DIAN, MUV y Google Calendar).
-3. **Hardening HTTP, caché clínica y logging JSON sin PHI:** Nginx (`docker/nginx/snippets/security-headers.conf`) + Laravel (`App\Http\Middleware\SecurityHeaders`) aplican `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSP`, `limit_req` en login/API y `Cache-Control: no-store` en todas las rutas clínicas y administrativas (`/hce*`, `/pacientes*`, `/agenda*`, `/especialistas*`, `/medicos*`, `/usuarios*`, `/consultorios*`, `/contratos*`, `/catalogos*`, `/rips*`, `/auditoria*`, `/livewire*`). Producción y staging utilizan `LOG_CHANNEL=json_secure` con `RedactPhiLogProcessor` para eliminar PHI/PII y credenciales de los logs.
+3. **Hardening HTTP, caché clínica y logging JSON sin PHI:** Nginx (`docker/nginx/snippets/security-headers.conf`) + Laravel (`App\Http\Middleware\SecurityHeaders`) aplican `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSP`, `limit_req` en login/API y `Cache-Control: no-store` en todas las rutas clínicas y administrativas (`/dashboard`, `/hce*`, `/pacientes*`, `/agenda*`, `/especialistas*`, `/medicos*`, `/usuarios*`, `/consultorios*`, `/contratos*`, `/catalogos*`, `/rips*`, `/auditoria*`, `/soporte*`, `/integraciones/*`, `/landlord*`, `/settings/*`, `/livewire*`). Producción y staging utilizan `LOG_CHANNEL=json_secure` con `RedactPhiLogProcessor` para eliminar PHI/PII y credenciales de los logs.
 4. **Respaldo previo cifrado y comandos operativos de administración:**
-   - `docker/scripts/backup-db.sh` (permisos `700`/`600`, cifrado opcional AES-256) y `docker/scripts/deploy-prod.sh`.
+   - `docker/scripts/backup-db.sh` (permisos `700`/`600`, cifrado obligatorio AES-256) y `docker/scripts/deploy-prod.sh` (construye y levanta `app`, `horizon`, `scheduler` y `nginx`).
    - `php artisan clinica:create-tenant "Nombre IPS" <subdominio> admin@clinica.com --nit=... --reps=...` aprovisiona una clínica nueva con roles Spatie teams y usuario `AdminIps` (contraseña aleatoria de 24 caracteres mostrada una sola vez).
    - `php artisan clinica:create-landlord-admin operador@clinica.com --role=superadmin` crea o promueve un operador del Panel Landlord central (`/landlord`, protegido con `LANDLORD_REQUIRE_MFA=true` en staging/producción).
    - `php artisan clinica:create-superadmin admin@clinica.com --tenant=<subdominio>` genera o vincula un administrador adicional con contraseña aleatoria de 24 caracteres.
-   - `php artisan clinica:import-catalogs {cie10|cie11|cups} <archivo.csv|json>` importa catálogos oficiales SISPRO de forma idempotente (también disponible desde `/landlord/catalogos`).
+   - `php artisan clinica:import-catalogs {cie10|cie11|cups|medication} <archivo.csv|json>` importa catálogos oficiales SISPRO/CUM de forma idempotente (también disponible desde `/landlord/catalogos`; en las clínicas `/catalogos` es de solo consulta).
    - `php artisan clinica:saas-reconcile-fluvia` (`02:30 COT`) y `php artisan clinica:saas-billing-cycle` (`06:00 COT`) ejecutan la reconciliación nocturna con Fluvia SaaS, emisión automática, ventana de gracia y auto-suspensión por mora.
    - `php artisan clinica:check-rips-deadlines` evalúa el semáforo de 22 días hábiles (incluyendo `RipsSinFactura` sin CUV) y envía alertas sin PHI (programado diariamente a las 07:30 `America/Bogota` mediante el servicio `scheduler` en producción).
-   - El cliente MUV (`HttpMuvClient`) soporta `MUV_RIPS_MODE=gateway` (pasarela estándar) y `MUV_RIPS_MODE=docker` (API nativa Docker SISPRO `/api/Auth/LoginSISPRO` + `/api/PaquetesFevRips/CargarFevRips` / `CargarRipsSinFactura` con `xmlFevFile` en Base64).
+   - El cliente MUV (`HttpMuvClient`) soporta `MUV_RIPS_MODE=gateway` (pasarela estándar) y `MUV_RIPS_MODE=docker` (API nativa Docker SISPRO `/api/Auth/LoginSISPRO` + `/api/PaquetesFevRips/{CargarFevRips,CargarRipsSinFactura,CargarNotaAjuste,CargarNC,CargarND}` con `xmlFevFile` en Base64).
 5. **Auditoría automatizada:** `bash bin/audit-docker-security.sh` (ejecutado también en GitHub Actions `.github/workflows/tests.yml`) y tests Pest en `tests/Feature/Security/EnvironmentAndSecurityTest.php`.

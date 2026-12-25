@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -69,6 +70,21 @@ class DiagnosisCode extends Model
         }
 
         $like = '%'.$clean.'%';
+        $driver = DB::getDriverName();
+        $booleanTokens = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $clean) ?? '';
+        $words = array_values(array_filter(
+            preg_split('/\s+/', trim($booleanTokens)) ?: [],
+            static fn (string $word): bool => mb_strlen($word) >= 3,
+        ));
+
+        if ($driver === 'mysql' && $words !== []) {
+            $booleanQuery = implode(' ', array_map(static fn (string $word): string => '+'.$word.'*', $words));
+
+            return $query->where(function (Builder $sub) use ($booleanQuery, $like): void {
+                $sub->whereRaw('MATCH(code, description) AGAINST (? IN BOOLEAN MODE)', [$booleanQuery])
+                    ->orWhere('code', 'like', $like);
+            });
+        }
 
         return $query->where(function (Builder $sub) use ($like): void {
             $sub->where('code', 'like', $like)

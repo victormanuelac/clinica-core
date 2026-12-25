@@ -8,6 +8,7 @@ use App\Http\Controllers\Support\PlatformStatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('webhooks/fluvia/{tenantSubdomain}', FluviaWebhookController::class)
+    ->middleware('throttle:120,1')
     ->name('api.webhooks.fluvia');
 
 Route::post('webhooks/fluvia-saas', FluviaSaasWebhookController::class)

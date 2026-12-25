@@ -79,7 +79,7 @@ class ClinicalDocumentController extends Controller
             abort(404);
         }
 
-        $encounter->loadMissing(['patient', 'professional.user', 'evolution', 'diagnoses', 'procedures', 'addenda.author']);
+        $encounter->loadMissing(['patient', 'professional.user', 'evolution', 'diagnoses', 'procedures', 'addenda.author', 'informedConsents']);
 
         $token = $issuer->handle($encounter, $documentType, $user);
         $verificationUrl = route('clinical-documents.verify', ['token' => $token->token]);

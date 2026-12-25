@@ -61,7 +61,11 @@
                     <p style="margin-top: 0;"><strong>Fórmula médica</strong></p>
                     @forelse ($evolution?->prescriptions_encrypted ?? [] as $item)
                         <p style="margin: 6px 0;">
-                            <strong>{{ $loop->iteration }}. {{ $item['medication'] }}</strong><br />
+                            <strong>{{ $loop->iteration }}. {{ $item['medication'] }}</strong>
+                            @if (! empty($item['cum_code']))
+                                <span class="mono">(CUM {{ $item['cum_code'] }})</span>
+                            @endif
+                            <br />
                             Dosis: {{ $item['dosage'] }}, Frecuencia: {{ $item['frequency'] }} ({{ $item['duration'] }})
                         </p>
                     @empty
@@ -81,6 +85,41 @@
                     @endforelse
                 </div>
             @else
+                @php
+                    $vitals = $evolution?->vital_signs ?? [];
+                @endphp
+                @if (is_array($vitals) && $vitals !== [])
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Signos vitales y antropometría</strong></p>
+                        <p style="margin: 0;">
+                            @if (isset($vitals['systolic_bp']) || isset($vitals['diastolic_bp']))
+                                TA: <span class="mono">{{ $vitals['systolic_bp'] ?? '-' }}/{{ $vitals['diastolic_bp'] ?? '-' }} mmHg</span> ·
+                            @endif
+                            @if (isset($vitals['heart_rate']))
+                                FC: <span class="mono">{{ $vitals['heart_rate'] }} lpm</span> ·
+                            @endif
+                            @if (isset($vitals['respiratory_rate']))
+                                FR: <span class="mono">{{ $vitals['respiratory_rate'] }} rpm</span> ·
+                            @endif
+                            @if (isset($vitals['temperature_c']))
+                                Temp: <span class="mono">{{ $vitals['temperature_c'] }} °C</span> ·
+                            @endif
+                            @if (isset($vitals['spo2']))
+                                SpO2: <span class="mono">{{ $vitals['spo2'] }}%</span> ·
+                            @endif
+                            @if (isset($vitals['weight_kg']))
+                                Peso: <span class="mono">{{ $vitals['weight_kg'] }} kg</span> ·
+                            @endif
+                            @if (isset($vitals['height_cm']))
+                                Talla: <span class="mono">{{ $vitals['height_cm'] }} cm</span>
+                            @endif
+                            @if (isset($vitals['bmi']))
+                                · IMC: <span class="mono">{{ $vitals['bmi'] }}</span>
+                            @endif
+                        </p>
+                    </div>
+                @endif
+
                 <div class="box">
                     <p style="margin-top: 0;"><strong>Resumen de atención clínica (SOAP)</strong></p>
                     <p><strong>Motivo:</strong> {{ $evolution?->chief_complaint_encrypted ?? 'N/D' }}</p>
@@ -95,7 +134,57 @@
                         <p style="margin-top: 0;"><strong>Diagnósticos CIE-10 / CIE-11</strong></p>
                         @foreach ($encounter->diagnoses as $dx)
                             <p style="margin: 4px 0;">
-                                <span class="mono">{{ strtoupper($dx->system->value) }} {{ $dx->code }}</span> · {{ $dx->description }} ({{ $dx->diagnosis_role->label() }})
+                                <span class="mono">{{ strtoupper($dx->system->value) }} {{ $dx->code }}</span> · {{ $dx->description }} ({{ $dx->diagnosis_role->label() }} · {{ $dx->confirmation_type->label() }})
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($encounter->procedures->isNotEmpty())
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Procedimientos realizados (CUPS)</strong></p>
+                        @foreach ($encounter->procedures as $proc)
+                            <p style="margin: 4px 0;">
+                                <span class="mono">{{ $proc->cups_code }}</span> · {{ $proc->description }} (Cant. {{ $proc->quantity }})
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if (! empty($evolution?->prescriptions_encrypted))
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Fórmula médica prescrita</strong></p>
+                        @foreach ($evolution->prescriptions_encrypted as $rx)
+                            <p style="margin: 4px 0;">
+                                <strong>{{ $rx['medication'] }}</strong>
+                                @if (! empty($rx['cum_code']))
+                                    <span class="mono">(CUM {{ $rx['cum_code'] }})</span>
+                                @endif
+                                — {{ $rx['dosage'] }}, {{ $rx['frequency'] }} ({{ $rx['duration'] }})
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if (! empty($evolution?->orders_encrypted))
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Órdenes médicas e interconsultas</strong></p>
+                        @foreach ($evolution->orders_encrypted as $ord)
+                            <p style="margin: 4px 0;">
+                                <strong>{{ $ord['order_type'] }} ({{ $ord['priority'] }}):</strong> {{ $ord['description'] }}
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($encounter->informedConsents->isNotEmpty())
+                    <div class="box">
+                        <p style="margin-top: 0;"><strong>Consentimientos informados firmados</strong></p>
+                        @foreach ($encounter->informedConsents as $consent)
+                            <p style="margin: 4px 0;">
+                                <strong>{{ $consent->procedure_name }}</strong> · Firmado por {{ $consent->signer_name_encrypted }}
+                                ({{ $consent->signed_at->setTimezone($tenant->timezone)->format('Y-m-d H:i') }})
+                                · <span class="mono">SHA-256 {{ substr($consent->content_hash_sha256, 0, 16) }}...</span>
                             </p>
                         @endforeach
                     </div>

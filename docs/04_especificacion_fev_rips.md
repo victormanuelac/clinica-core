@@ -23,11 +23,11 @@
 
 | Escenario | XML FEV DIAN | `numFactura` en JSON | `tipoNota` en JSON | Objetivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **FEV + RIPS (Estándar)** | Sí | Número de factura (ej. `FEV10245`) | `null` | Soporte clínico de consulta/procedimiento facturado. |
-| **RIPS sin Factura** | No | `null` | `null` | Reporte asistencial de entidades con objeto social diferente o atenciones sin FEV. |
-| **Nota de Ajuste de RIPS** | Referencia FEV | Número de factura original | `"RS"` | Corregir errores clínicos (diagnóstico, CUPS, finalidad) **sin alterar montos** de la factura electrónica. |
-| **Nota Crédito / Débito** | Sí (NC/ND DIAN) | Número de factura afectada | `"NC"` / `"ND"` | Ajustes financieros parciales o totales vinculados al documento fiscal. |
-| **Modalidad Cápita / Agrupada** | Sí (1 FEV periódica) | Número de factura del periodo | `null` | Consolidación de múltiples usuarios y atenciones bajo un mismo CUCON. |
+| **FEV + RIPS (Estándar)** | Sí | Número de factura (ej. `FEV10245`) | `null` | `✅` Soporte clínico de consulta/procedimiento facturado. |
+| **RIPS sin Factura** | No | `null` | `null` | `✅` Reporte asistencial de entidades con objeto social diferente o atenciones sin FEV. |
+| **Nota de Ajuste de RIPS** | Referencia FEV | Número de factura original | `"RS"` | `✅` Corregir errores clínicos (diagnóstico, CUPS, finalidad) **sin alterar montos** de la factura electrónica. |
+| **Nota Crédito / Débito** | Sí (NC/ND DIAN) | Número de factura afectada | `"NC"` / `"ND"` | `🔭` Fase posterior (enum y rutas Docker SISPRO preparados; falta emisión fiscal NC/ND DIAN y UI). |
+| **Modalidad Cápita / Agrupada** | Sí (1 FEV periódica) | Número de factura del periodo | `null` | `🔭` Fase posterior (contratos `capita` registrados; falta consolidación multi-usuario/multi-atención por periodo). |
 
 ---
 
@@ -124,7 +124,7 @@ El Ministerio de Salud dispone del servicio web en línea y de una **API local e
 
 ## 5. Flujo Asíncrono, Manejo del CUV y Reprocesamiento
 
-1. **Pre-validación local (Síncrona al cerrar/liquidar):** Verifica sintaxis JSON, vigencia de códigos CUPS/CIE-10/CIE-11, consistencia sexo/edad vs. diagnóstico y presencia de `CUCON` antes de consumir la API del MUV.
+1. **Pre-validación local (Síncrona al cerrar HCE y al generar en `/rips`):** Verifica sintaxis JSON, vigencia de códigos CUPS/CIE-10/CIE-11 (`RVC010`/`RVC018`/`RVC019`), consistencia sexo biológico y edad vs. diagnóstico (`RVC025`), presencia de `CUCON` (`RVC014`), `SIRAS` (`RVC022`) y coherencia de copagos (`RVC040`) antes de consumir la API del MUV. Incluye soporte para nodos `consultas`, `procedimientos`, `medicamentos` (CUM/IUM + `valorDispensacion`) y `otrosServicios` (grupo `04`).
 2. **Despacho a Cola (`SubmitRipsToMuvJob` en Redis/Horizon):**
    * Crea registro en `rips_transmissions` con estado `queued` y guarda el JSON versionado en almacenamiento cifrado.
    * Envía el paquete (`XML FEV` + `JSON RIPS`) al endpoint del MUV con timeout controlado y *backoff* exponencial (30s, 2m, 10m) ante indisponibilidad temporal del Ministerio.

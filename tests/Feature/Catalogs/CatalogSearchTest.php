@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ClinicRole;
 use App\Models\CupsProcedure;
 use App\Models\DiagnosisCode;
+use App\Models\MedicationCode;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -51,50 +52,64 @@ test('authenticated clinical user can search CIE-10, CIE-11, and CUPS catalogs',
         ->assertSee('Catálogos CIE, CUPS y CUM');
 });
 
-test('admin can manage catalog entries from UI and import official JSON catalogs via Artisan command', function (): void {
+test('clinical tenants cannot mutate global normative catalogs and CLI imports CUPS and medication catalogs', function (): void {
+    (new NormativeCatalogsSeeder)->run();
+
     $tenant = Tenant::factory()->create(['subdomain' => 'ips-cat-admin']);
     $admin = User::factory()->create();
     $doctor = User::factory()->create();
     $tenant->users()->attach([$admin->id, $doctor->id], ['is_active' => true]);
     (new RolesAndPermissionsSeeder)->seedForTenant($tenant);
 
-    app(TenantContext::class)->runForTenant($tenant, function () use ($admin, $doctor): void {
+    $existingDiag = DiagnosisCode::query()->firstOrFail();
+
+    app(TenantContext::class)->runForTenant($tenant, function () use ($admin, $doctor, $existingDiag): void {
         $admin->assignRole(ClinicRole::AdminIps->value);
         $doctor->assignRole(ClinicRole::Medico->value);
 
         $this->actingAs($doctor);
         Livewire::test('pages::catalogs.index')
-            ->set('entryType', 'cie11')
-            ->set('newCode', 'BA99')
-            ->set('newDescription', 'No autorizado')
             ->call('saveCatalogEntry')
             ->assertForbidden();
 
+        // Incluso AdminIps en sede clínica tiene catálogos globales en solo lectura (administración exclusiva Landlord)
         $this->actingAs($admin);
         Livewire::test('pages::catalogs.index')
-            ->set('entryType', 'cie11')
-            ->set('newCode', 'BA99')
-            ->set('newDescription', 'Trastorno cardiovascular de prueba')
             ->call('saveCatalogEntry')
-            ->assertHasNoErrors();
+            ->assertForbidden();
 
-        expect(DiagnosisCode::query()->where('code', 'BA99')->exists())->toBeTrue();
+        Livewire::test('pages::catalogs.index')
+            ->call('toggleActive', 'diagnosis', $existingDiag->id)
+            ->assertForbidden();
+
+        expect($existingDiag->fresh()?->is_active)->toBeTrue();
     });
 
-    $tmpJson = sys_get_temp_dir().'/cups-import-test.json';
-    file_put_contents($tmpJson, json_encode([
+    $tmpCups = sys_get_temp_dir().'/cups-import-test.json';
+    $tmpMed = sys_get_temp_dir().'/med-import-test.json';
+    file_put_contents($tmpCups, json_encode([
         ['code' => '903899', 'description' => 'Perfil tiroideo completo', 'group_code' => '02'],
+    ], JSON_THROW_ON_ERROR));
+    file_put_contents($tmpMed, json_encode([
+        ['cum_code' => '20099999-01', 'ium_code' => '1C99000101', 'dci_name' => 'Atorvastatina cálcica', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
     ], JSON_THROW_ON_ERROR));
 
     try {
-        $exitCode = Artisan::call('clinica:import-catalogs', [
+        $cupsExit = Artisan::call('clinica:import-catalogs', [
             'type' => 'cups',
-            'file' => $tmpJson,
+            'file' => $tmpCups,
+        ]);
+        $medExit = Artisan::call('clinica:import-catalogs', [
+            'type' => 'medication',
+            'file' => $tmpMed,
         ]);
 
-        expect($exitCode)->toBe(0)
-            ->and(CupsProcedure::query()->where('code', '903899')->exists())->toBeTrue();
+        expect($cupsExit)->toBe(0)
+            ->and($medExit)->toBe(0)
+            ->and(CupsProcedure::query()->where('code', '903899')->exists())->toBeTrue()
+            ->and(MedicationCode::query()->where('cum_code', '20099999-01')->exists())->toBeTrue();
     } finally {
-        @unlink($tmpJson);
+        @unlink($tmpCups);
+        @unlink($tmpMed);
     }
 });

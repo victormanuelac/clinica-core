@@ -4,6 +4,21 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 
 ## [Unreleased]
 
+### Added
+- Migración aditiva `2026_12_25_100001_add_clinical_immutability_triggers_and_rips_fields` con triggers SQL `BEFORE UPDATE`/`BEFORE DELETE` en `clinical_diagnoses` y `clinical_procedures` de atenciones cerradas, documento de identificación en `professionals` y `expires_at` en `clinical_document_tokens`.
+- Controles en UI HCE (`/hce/{encounter}`): selector de rol y tipo de confirmación por diagnóstico, edición de cantidad y valor unitario en procedimientos CUPS, buscador de catálogo CUM/IUM/DCI en fórmulas médicas, pre-generación automática del borrador JSON RIPS al cerrar HCE (`HU-09`) y PDF `Resumen HCE` completo (signos vitales/IMC, CUPS, fórmulas, órdenes y consentimientos firmados).
+- Reglas FEV-RIPS 2026 `RVC019` (procedimientos CUPS) y `RVC025` (consistencia sexo biológico/edad vs. diagnóstico), serialización de `otrosServicios` (grupo `04`), código CUM/IUM en medicamentos, documento real del profesional y enrutado completo en `HttpMuvClient` modo Docker SISPRO (`CargarNotaAjuste`, `CargarNC`, `CargarND`).
+- Soporte CLI `medication` en `clinica:import-catalogs`, modo `existing_email` multi-clínica y estado `borrador`/botón `Cancelar` de jornadas en `/medicos`, buscador reactivo de pacientes en `/agenda` y reconciliación de abonos parciales en `ReconcileFluviaSaasInvoicesAction`.
+
+### Fixed
+- Corregido bug SQL (`calendar_syncs.status` inexistente → `sync_enabled`) en `SupportTechnicalDiagnosticsService` y `ClinicOnboardingChecklistService`.
+- Corregido `docker/scripts/deploy-prod.sh` para construir y levantar también el servicio `scheduler` en producción.
+- Bloqueado bypass del feature flag `visiting_specialists` en `/medicos` (`tab=jornadas`) y gateado Google Calendar en `/agenda`.
+- Cerrada fuga multi-tenant en `/catalogos`: los catálogos normativos globales quedan en solo consulta para sedes clínicas (administración exclusiva en `/landlord/catalogos` y CLI).
+- Corregido conteo por fecha en cupos de jornadas visitantes recurrentes, validaciones de recurrencia/horario/cupo y `freeBusy` de Google Calendar en `RescheduleAppointmentAction`, y enforcement de cuotas SaaS al reactivar médicos o consultorios.
+- Activado `MATCH ... AGAINST` `FULLTEXT` en MySQL para `DiagnosisCode::search` y `CupsProcedure::search`, `throttle` en `/api/webhooks/fluvia/{tenantSubdomain}` y `/verificar/{token}`, `Cache-Control: no-store` en `/soporte*` e `/integraciones/*`, firma HMAC estricta con timestamp en `ProcessFluviaSaasWebhookAction`, orígenes WebAuthn dinámicos por subdominio verificado en `ResolveTenantContext` y preservación de puerto en URLs de soporte (`Tenant::portalUrl()`).
+- Sincronizados `docs/01`–`docs/10`, `CHANGELOG.md` y `.env.{dev,test,prod}.example` contra el código real.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -20,7 +35,7 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
   - **S3:** centro de ayuda contextual (`help_articles`, `HelpArticlesSeeder`, `/landlord/ayuda`), drawer «Ayuda de esta pantalla» filtrado por ruta/rol/plan SaaS, botón «Promover respuesta a guía» con validación Cero PHI obligatoria y checklist de puesta en marcha IPS de 6 pasos.
   - **S5:** canales **Telegram y WhatsApp Business** configurables libremente por el `AdminIps` de cada sede (`tenant_support_channels` con credenciales cifradas, avisos sin cuerpo ni PHI vía `SendSupportChannelAlertJob` en cola `integrations`) y tablero comunitario de sugerencias moderado y anónimo (`/landlord/sugerencias`).
   - **S4 (`🔭 diferido`):** asistente IA RAG sobre `help_articles` documentado como pendiente para fase posterior tras acumular tickets reales.
-- **Gobernanza de Ramas Git (ADR-011):** skill `.ai/skills/branch-flow-governance/SKILL.md` (rama por cambio desde `develop` → compuerta local + `code-evaluator` → PR a `develop` con `gh pr checks --watch` → staging → `main` solo con confirmación explícita) y actualización de `.github/workflows/tests.yml` para ejecutar CI en `develop` y PRs.
+- **Gobernanza de Ramas Git (ADR-011):** skill `.ai/skills/branch-flow-governance/SKILL.md` (rama por cambio desde `develop` → compuerta local completa `bin/ci-local.sh` + `code-evaluator` → PR a `develop` con 0 minutos de CI en GitHub → promoción `develop → main` con CI completo en GitHub `timeout-minutes: 8` y confirmación explícita) y `.github/workflows/tests.yml` ejecutándose exclusivamente en `main` (`push` y `pull_request`).
 
 ## [0.2.0] - 2026-12-24
 

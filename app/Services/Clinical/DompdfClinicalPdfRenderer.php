@@ -34,6 +34,7 @@ readonly class DompdfClinicalPdfRenderer implements ClinicalDocumentPdfRendererI
             'diagnoses',
             'procedures',
             'addenda.author',
+            'informedConsents',
         ]);
 
         $qrSvg = $this->qrGenerator->svgForUrl($verificationUrl, 128);

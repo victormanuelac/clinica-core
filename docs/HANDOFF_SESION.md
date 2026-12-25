@@ -1,30 +1,31 @@
 # Handoff de Sesión — `clinica-core`
 
-## 2026-12-24 — Centro de Soporte S2, S3 y S5 (Cero PHI; S4 Asistente IA `🔭 diferido`)
+## 2026-12-24 — Remediación Integral de Auditoría (Bloques A, B y C)
 
-### Alcance cerrado en `develop` (vía rama `feature/soporte-s2-s3-centro-ayuda`)
-1. **Cierre 100 % S1 (Solicitudes sensibles):**
-   - `support_sensitive_verifications`, `RequestSensitiveSupportVerificationAction`, `VerifySensitiveSupportAction`, `SensitiveSupportVerificationNotification` y `GET /soporte/verificar-solicitud/{token}` (solo `AdminIps`, expira en 30 min, sin PHI).
-2. **Soporte S2 (Incidentes globales, proactividad y NPS):**
-   - `platform_incidents` + `platform_incident_tenants` + `/landlord/incidentes` (incidentes y mantenimientos programados filtrables por módulo).
-   - Banner global Stark Sand `livewire:platform-incident-banner` con botón *«Me afecta también»* (idempotente) + página pública `GET /estado` y `GET /api/status` estrictamente sin PHI ni nombres de clínicas + canal alterno `CLINICA_SUPPORT_EMAIL`.
-   - Monitoreo proactivo automático `clinica:support-proactive-check` (`GenerateProactiveSupportTicketsAction`, deduplicado, fallos Fluvia ERP 24h y rechazos MUV 72h sin PHI), detector de duplicados (`SupportDuplicateDetectionService`, ventana 2h) y encuesta trimestral NPS para `AdminIps` (`support_nps_responses`).
-3. **Soporte S3 (Autoservicio clínico y Onboarding IPS):**
-   - `help_articles` + `HelpArticlesSeeder` (8 guías y micro-capacitaciones clínicas reales) + gestión Landlord `/landlord/ayuda` + promoción desde respuesta de ticket (`PromoteTicketReplyToHelpArticleAction`) con revisión Cero PHI obligatoria antes de publicar.
-   - Drawer contextual `livewire:contextual-help-drawer` (*«Ayuda de esta pantalla»*) filtrado por ruta, rol Spatie y plan SaaS + pestaña Guías y **Checklist de Puesta en Marcha IPS (6 pasos)** (`ClinicOnboardingChecklistService`) en `/soporte`.
-4. **Soporte S5 (Canales Telegram / WhatsApp decididos por `AdminIps` + Sugerencias moderadas):**
-   - `tenant_support_channels`: cada `AdminIps` elige libremente si activa Telegram y/o WhatsApp Business, guarda credenciales cifradas (`#[Hidden]`), prueba el canal y recibe avisos operativos estrictamente **sin cuerpo ni PHI** vía `SendSupportChannelAlertJob` (cola `integrations`, nunca autoriza acciones sensibles por chat).
-   - `support_suggestions` + `support_suggestion_votes`: tablero comunitario anónimo (con `PhiRedactionService`), moderación en `/landlord/sugerencias` y voto atómico (`lockForUpdate`).
-5. **Soporte S4 (`🔭 diferido para fase posterior`):**
-   - Asistente IA RAG sobre `help_articles` (con `PhiRedactionService`, ZDR, cuota por plan SaaS y cero acceso a BD clínica) queda explícitamente documentado como pendiente para después de acumular tickets reales.
+### Alcance cerrado en `develop` (vía rama `fix/audit-remediation-blocks-a-b-c`)
+1. **Bloque A (Bugs críticos, aislamiento multi-tenant, cuotas, agenda y hardening HTTP/Auth):**
+   - Corregido bug SQL (`calendar_syncs.status` inexistente → `sync_enabled` + verificación de tokens) en `SupportTechnicalDiagnosticsService` y `ClinicOnboardingChecklistService`.
+   - Corregido `docker/scripts/deploy-prod.sh` para construir y levantar el servicio `scheduler` junto con `app`, `horizon` y `nginx`.
+   - Bloqueado bypass del feature flag `visiting_specialists` en `/medicos` (`tab=jornadas`, `setTab`, `scheduleVisitFor`, `saveSchedule`, `transitionStatus`, `settleFees`) y gateado `google_calendar`/`visiting_specialists` en `/agenda`.
+   - Cerrada fuga multi-tenant en `/catalogos`: catálogos globales (`diagnosis_codes`, `cups_procedures`, `medication_codes`) estrictamente en solo consulta para sedes clínicas (administración exclusiva Landlord `/landlord/catalogos` y CLI `clinica:import-catalogs`, ahora con soporte `medication`).
+   - Corregido conteo por fecha (`occupiedSlotsCountForDate` / `remainingSlotsForDate`) en jornadas visitantes recurrentes, validaciones faltantes en `RescheduleAppointmentAction` (recurrencia, horario, cupo diario y `freeBusy` Google Calendar), enforcement de cuotas SaaS al reactivar en `ToggleProfessionalStatusAction` y `ToggleConsultingRoomStatusAction`, modo `existing_email` multi-clínica y estado `borrador`/`Cancelar` de jornadas en `/medicos`, y buscador reactivo de pacientes con blind index en `/agenda`.
+   - Hardening adicional: `throttle:120,1` en `/api/webhooks/fluvia/{tenantSubdomain}`, `throttle:60,1` en `/verificar/{token}`, `Cache-Control: no-store` en `/soporte*` e `/integraciones/*`, orígenes WebAuthn dinámicos por subdominio verificado en `ResolveTenantContext`, firma HMAC estricta con timestamp en `ProcessFluviaSaasWebhookAction`, reconciliación de abonos parciales en `ReconcileFluviaSaasInvoicesAction` y preservación de puerto en URLs de soporte (`Tenant::portalUrl()`).
+2. **Bloque B (HCE, inmutabilidad en BD, PDFs y FEV-RIPS 2026):**
+   - Nueva migración aditiva `2026_12_25_100001_add_clinical_immutability_triggers_and_rips_fields`: triggers SQL `BEFORE UPDATE`/`BEFORE DELETE` (MySQL 8.4 + SQLite) en `clinical_diagnoses` y `clinical_procedures` de atenciones cerradas, campos opcionales `document_type`/`document_number` en `professionals` y `expires_at` en `clinical_document_tokens` (`isValid()` valida caducidad).
+   - Búsqueda `MATCH ... AGAINST` sobre índices `FULLTEXT` en MySQL para `DiagnosisCode::search` y `CupsProcedure::search` (con fallback `LIKE` en SQLite/códigos cortos).
+   - UI HCE (`/hce/{encounter}`): selector de rol y tipo de confirmación por diagnóstico, edición de cantidad y valor unitario en CUPS, buscador de catálogo CUM/IUM/DCI en fórmulas médicas, pre-generación automática de borrador JSON RIPS al cerrar HCE (`CloseClinicalEncounterAction`, `HU-09`) y PDF `Resumen HCE` completo (signos vitales/IMC, CUPS, fórmulas, órdenes y consentimientos firmados).
+   - FEV-RIPS 2026: reglas `RVC019` (CUPS procedimientos) y `RVC025` (consistencia sexo biológico/edad vs. diagnóstico), serialización de `otrosServicios` (grupo `04`), CUM/IUM/concentración/cantidad/días en `medicamentos`, documento real del profesional y enrutado completo en `HttpMuvClient` modo Docker SISPRO (`CargarNotaAjuste`, `CargarNC`, `CargarND`).
+   - Ampliado `tests/Feature/ArchTest.php` incluyendo `App\Actions\{Catalogs,Landlord,Support}` en `toBeReadonly()`.
+3. **Bloque C (Sincronización documental honesta y `.env.*.example`):**
+   - Sincronizados `docs/README.md`, `docs/01`–`docs/04`, `docs/07`–`docs/10`, `CHANGELOG.md` (incluyendo corrección de la regla CI solo en `main` en `v0.3.0`) y `.env.{dev,test,prod}.example` (`CLINICA_SUPPORT_EMAIL`, `CLINICA_STATUS_PAGE_URL`, `SUPPORT_CHANNELS_DRIVER`).
 
 ### Métricas reales verificadas
-- **Migraciones:** 43 (S2/S3 y S5 verificadas con `migrate` + `rollback` + `migrate` + `HelpArticlesSeeder` + `clinica:pilot-readiness 10/10 OK` en MySQL 8.4 LTS).
-- **Modelos:** 46 (`27` con `BelongsToTenant` + `19` globales/Landlord/Soporte).
-- **Comandos Artisan:** 10 · **Policies:** 15 · **Páginas MFC:** 31 (`17` clínicas + `14` Landlord).
-- **Compuerta CI local (`bash bin/ci-local.sh`):** Pint `PASS`, PHPStan nivel 7 `0 errors (407 archivos)`, Pest `100% passed`, `unslop 0 findings (100 archivos)`, Vite build OK, Docker audit `30 OK / 0 FAIL`.
+- **Migraciones:** `44` (verificada `2026_12_25_100001` en MySQL 8.4 con `migrate` + `rollback` + `migrate` + `FULLTEXT` real + `clinica:pilot-readiness 10/10 OK`).
+- **Modelos Eloquent reales:** `44` (`26` con `BelongsToTenant` + `18` globales/Landlord/Soporte; más `Concerns/` y `Scopes/`).
+- **Comandos Artisan:** `10` · **Policies:** `15` · **Páginas MFC:** `31` (`17` clínicas/ajustes + `14` Landlord).
+- **Compuerta CI local completa:** Pint `PASS`, PHPStan nivel 7 `0 errors`, Pest **`178 passed (1,524 assertions)`**, `unslop 0 findings (100 archivos)`, Vite build OK (`1.24s`), Docker audit `30 OK / 0 FAIL`.
 
-### Pendientes abiertos
-1. Promover `develop → main` en `clinica-core` (y/o `fluvia`, ya desplegado en staging `#229`) con CI completo en GitHub previa confirmación explícita del usuario.
-2. Ejecutar prueba E2E en vivo Landlord ↔ `fluvia-test` configurando `CLINICA_SAAS_WEBHOOK_*`.
-3. Construir **Soporte S4 (Asistente IA RAG)** una vez se acumulen preguntas y tickets reales en operación piloto.
+### Pendientes abiertos (`🔭` declarados explícitamente en documentación)
+1. Promover `develop → main` (`v0.3.1` / `v0.4.0`) tras confirmación explícita del usuario (con CI completo en GitHub).
+2. Prueba E2E en vivo Landlord ↔ `fluvia-test` configurando `CLINICA_SAAS_WEBHOOK_*`.
+3. Capacidades diferidas a fases posteriores (`🔭`): Soporte S4 (Asistente IA RAG), Facturación Cápita agrupada multi-usuario, emisión fiscal NC/ND DIAN, replicación 3-2-1 AWS S3 Object Lock (15 años Res. 839/2017), recordatorios WhatsApp a pacientes, IHCE/RDA HL7 FHIR R4 y OpenTelemetry → Zabbix/Grafana.

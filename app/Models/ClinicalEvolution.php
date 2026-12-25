@@ -27,7 +27,19 @@ use LogicException;
  * @property string|null $plan_encrypted
  * @property string|null $personal_history_encrypted
  * @property string|null $active_medications_encrypted
- * @property array<int, array{medication: string, dosage: string, frequency: string, duration: string}>|null $prescriptions_encrypted
+ * @property array<int, array{
+ *     medication: string,
+ *     dosage: string,
+ *     frequency: string,
+ *     duration: string,
+ *     cum_code?: string|null,
+ *     ium_code?: string|null,
+ *     concentration?: string|null,
+ *     pharmaceutical_form?: string|null,
+ *     unit_measure?: string|null,
+ *     quantity?: int|null,
+ *     treatment_days?: int|null,
+ * }>|null $prescriptions_encrypted
  * @property array<int, array{order_type: string, description: string, priority: string}>|null $orders_encrypted
  * @property array<string, float|int|string|null>|null $vital_signs
  * @property bool $is_locked

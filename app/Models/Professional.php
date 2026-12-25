@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property int $user_id
+ * @property string|null $document_type
+ * @property string|null $document_number
  * @property string $rethus_number
  * @property string $specialty
  * @property ProfessionalContractType $contract_type
@@ -34,6 +36,8 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'tenant_id',
     'user_id',
+    'document_type',
+    'document_number',
     'rethus_number',
     'specialty',
     'contract_type',

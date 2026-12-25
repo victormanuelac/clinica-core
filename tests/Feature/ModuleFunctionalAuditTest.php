@@ -592,15 +592,16 @@ test('Teleorientation blocks prescriptions, repeatPreviousPrescriptions copies i
         $adminDoctor->assignRole([ClinicRole::AdminIps->value, ClinicRole::Medico->value]);
         $this->actingAs($adminDoctor);
 
-        // Catálogo CUM/IUM/DCI y toggle activo en /catalogos
+        // Catálogo CUM/IUM/DCI en consulta de solo lectura en /catalogos (sin mutación global desde clínica)
         $med = MedicationCode::query()->where('cum_code', '19934561-01')->firstOrFail();
 
         Livewire::test('pages::catalogs.index')
             ->set('search', 'Losartán')
             ->assertSee('19934561-01')
-            ->call('toggleActive', 'medication', $med->id);
+            ->call('toggleActive', 'medication', $med->id)
+            ->assertForbidden();
 
-        expect($med->fresh()?->is_active)->toBeFalse();
+        expect($med->fresh()?->is_active)->toBeTrue();
 
         // Guardar tarifa CUPS (SOAT) en un contrato
         $contract = PayerContract::factory()->for($tenant)->create([
@@ -782,6 +783,14 @@ test('Multi-clinic visiting specialist linking, patient-to-Fluvia dispatch, MUV 
 
     (new RolesAndPermissionsSeeder)->seedForTenant($tenantA);
     (new RolesAndPermissionsSeeder)->seedForTenant($tenantB);
+
+    app(TenantContext::class)->runForTenant($tenantA, function () use ($tenantA, $specialist): void {
+        Professional::factory()->for($tenantA)->create([
+            'user_id' => $specialist->id,
+            'contract_type' => ProfessionalContractType::VisitingSpecialist,
+            'is_active' => true,
+        ]);
+    });
 
     app(TenantContext::class)->runForTenant($tenantB, function () use ($tenantB, $adminB, $specialist): void {
         $adminB->assignRole(ClinicRole::AdminIps->value);

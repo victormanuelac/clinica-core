@@ -33,4 +33,11 @@ return [
         'fallback_email' => env('CLINICA_SUPPORT_EMAIL', 'soporte@clinica.cloud'),
         'external_status_url' => env('CLINICA_STATUS_PAGE_URL'),
     ],
+
+    'documents' => [
+        // Opcional: si se define un entero > 0 (ej. 365), los tokens QR nuevos tendrán caducidad automática.
+        'token_ttl_days' => env('CLINICA_DOCUMENT_TOKEN_TTL_DAYS') !== null && env('CLINICA_DOCUMENT_TOKEN_TTL_DAYS') !== ''
+            ? (int) env('CLINICA_DOCUMENT_TOKEN_TTL_DAYS')
+            : null,
+    ],
 ];

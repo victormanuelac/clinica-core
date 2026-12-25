@@ -67,6 +67,16 @@ readonly class ReconcileFluviaSaasInvoicesAction
                         source: 'scheduler',
                     );
                     $settled++;
+                } elseif ($remote['paid_amount'] > (float) $invoice->paid_cop && $remote['paid_amount'] > 0) {
+                    $this->paymentRecorder->handle(
+                        invoice: $invoice,
+                        paidAmount: $remote['paid_amount'],
+                        markFullPaid: false,
+                        paymentReference: $remote['payment_reference'] ?? 'reconcile-fluvia-partial',
+                        actor: null,
+                        source: 'scheduler',
+                    );
+                    $settled++;
                 } elseif ($remote['status'] === 'voided' || $remote['status'] === 'cancelled') {
                     $this->paymentRecorder->markVoided($invoice, actor: null, source: 'scheduler');
                     $settled++;
