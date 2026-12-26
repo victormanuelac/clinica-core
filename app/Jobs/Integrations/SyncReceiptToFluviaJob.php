@@ -105,8 +105,12 @@ class SyncReceiptToFluviaJob implements ShouldQueue
                 $shift = $fluviaClient->getActiveCashShift($connection);
 
                 if ($shift === null) {
+                    $connection->update(['cash_shift_open' => false]);
+
                     throw new RuntimeException('No hay turno de caja activo abierto en Fluvia ERP.');
                 }
+
+                $connection->update(['cash_shift_open' => true]);
 
                 $receiptResult = $fluviaClient->recordReceipt(
                     $connection,

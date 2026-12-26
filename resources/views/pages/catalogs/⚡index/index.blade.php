@@ -135,7 +135,12 @@
                                     <p class="text-[11px] text-stark-muted">IUM {{ $medication->ium_code }}</p>
                                 @endif
                             </td>
-                            <td class="px-4 py-2.5 text-xs font-medium text-stark-text">{{ $medication->dci_name }}</td>
+                            <td class="px-4 py-2.5 text-xs font-medium text-stark-text">
+                                {{ $medication->dci_name }}
+                                @if ($medication->product_name)
+                                    <p class="text-[11px] font-normal text-stark-muted">{{ $medication->product_name }}</p>
+                                @endif
+                            </td>
                             <td class="px-4 py-2.5 text-xs text-stark-muted">
                                 {{ $medication->concentration ?? 'N/D' }}
                                 @if ($medication->pharmaceutical_form)

@@ -596,11 +596,11 @@ test('Teleorientation blocks prescriptions, repeatPreviousPrescriptions copies i
         $this->actingAs($adminDoctor);
 
         // Catálogo CUM/IUM/DCI en consulta de solo lectura en /catalogos (sin mutación global desde clínica)
-        $med = MedicationCode::query()->where('cum_code', '19934561-01')->firstOrFail();
+        $med = MedicationCode::query()->where('cum_code', '59606-10')->firstOrFail();
 
         Livewire::test('pages::catalogs.index')
             ->set('search', 'Losartán')
-            ->assertSee('19934561-01')
+            ->assertSee('59606-10')
             ->call('toggleActive', 'medication', $med->id)
             ->assertForbidden();
 

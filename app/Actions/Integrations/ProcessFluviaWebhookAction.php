@@ -103,9 +103,10 @@ readonly class ProcessFluviaWebhookAction
                                 'paid_amount' => number_format((float) $invoice->total_amount, 2, '.', ''),
                             ]);
                         } elseif ($paidAmount !== null) {
+                            // Fluvia envía el total recaudado hasta ahora, no el abono; un aviso atrasado no lo reduce.
                             $newPaid = min(
                                 (float) $invoice->total_amount,
-                                max(0.0, (float) $invoice->paid_amount + $paidAmount),
+                                max((float) $invoice->paid_amount, $paidAmount),
                             );
 
                             $invoice->update([

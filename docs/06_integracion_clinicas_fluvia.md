@@ -100,11 +100,29 @@ Para cada clínica cliente se aprovisiona un tenant en **Fluvia Manager** usando
 }
 ```
 
+#### Comportamiento acordado
+
+Implementado en Fluvia en la rama `feature/api-v1-clinica-operacion`; las clínicas lo necesitan desplegado para sincronizar.
+
+- **Módulos:** la factura exige el módulo de ventas y los honorarios el de compras. Si está apagado, Fluvia responde 404.
+- **Idempotencia:** repetir la misma llave devuelve la respuesta original. La misma llave con datos distintos responde 409.
+- **Recaudo:** exige turno abierto. Queda como saldo a favor del paciente y se aplica cuando llega su factura. Si llega después de la factura, se concilia a mano.
+- **Factura:** conserva el número y el CUFE de la clínica. Un copago que nunca entró a Fluvia queda pendiente de cobro.
+- **Honorarios:** crean una factura de compra en borrador. En Fluvia se revisa la retención y se confirma.
+- **Consumos:** la bodega se busca por id o nombre. Se permite stock negativo y se informa.
+- **Documentos:** Fluvia no acepta adulto sin identificar, menor sin identificar ni salvoconducto (AS, MS, SI); responde 422.
+
+#### Conectar una clínica
+
+1. En Fluvia, crea el token del usuario de integración con permisos de clientes, ventas, caja, compras e inventario.
+2. En Fluvia, ejecuta `php artisan clinica:webhook <negocio> https://<dominio>/api/webhooks/fluvia/<subdominio>` y copia el secreto, que se muestra una sola vez.
+3. En la clínica, guarda el token y el secreto en la conexión ERP.
+
 ### 6.2 Webhooks de Salida (`Fluvia ERP → App Clínica`)
 
 | Evento | Uso en App Clínica |
 | :--- | :--- |
-| `cartera.abono_registrado` | Actualiza el saldo pendiente de la factura/glosa en el tablero de facturación clínica. |
+| `cartera.abono_registrado` | (`paid_amount` es el acumulado) Actualiza el saldo pendiente de la factura/glosa en el tablero de facturación clínica. |
 | `cartera.factura_pagada` | Marca la factura como recaudada al 100% y cierra su seguimiento financiero. |
 | `caja.turno_cerrado` | Muestra alerta en recepción indicando que debe abrirse un nuevo turno en Fluvia para registrar cobros en efectivo. |
 | `inventario.stock_bajo` | Dispara alerta preventiva de insumos para coordinación de consultorios. |

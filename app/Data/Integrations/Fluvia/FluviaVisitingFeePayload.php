@@ -12,6 +12,7 @@ readonly class FluviaVisitingFeePayload
     public function __construct(
         public string $idempotencyKey,
         public string $scheduleReference,
+        public string $professionalDocumentType,
         public string $professionalDocument,
         public string $professionalName,
         public string $specialty,
@@ -23,6 +24,7 @@ readonly class FluviaVisitingFeePayload
     /**
      * @return array{
      *     schedule_reference: string,
+     *     professional_document_type: string,
      *     professional_document: string,
      *     professional_name: string,
      *     specialty: string,
@@ -36,6 +38,7 @@ readonly class FluviaVisitingFeePayload
     {
         return [
             'schedule_reference' => $this->scheduleReference,
+            'professional_document_type' => $this->professionalDocumentType,
             'professional_document' => $this->professionalDocument,
             'professional_name' => $this->professionalName,
             'specialty' => $this->specialty,

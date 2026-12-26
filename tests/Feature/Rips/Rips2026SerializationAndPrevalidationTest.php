@@ -91,7 +91,7 @@ test('RIPS 2026 serializer and pre-validator generate encrypted JSON with CIE-10
         ClinicalEvolution::factory()->for($tenant)->create([
             'encounter_id' => $encounter->id,
             'prescriptions_encrypted' => [
-                ['medication' => 'Losartán 50 mg', 'dosage' => '1 tab', 'frequency' => 'c/12h', 'duration' => '30 días', 'cum_code' => '19934561-01', 'unit_measure' => 'TAB', 'quantity' => 50, 'unit_value' => '500.00'],
+                ['medication' => 'Losartán 50 mg', 'dosage' => '1 tab', 'frequency' => 'c/12h', 'duration' => '30 días', 'cum_code' => '59606-10', 'unit_measure' => 'TAB', 'quantity' => 50, 'unit_value' => '500.00'],
             ],
         ]);
 

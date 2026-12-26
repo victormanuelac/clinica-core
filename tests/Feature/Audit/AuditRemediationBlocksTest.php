@@ -400,7 +400,7 @@ test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, val
             'chief_complaint_encrypted' => 'Control',
             'prescriptions_encrypted' => [[
                 'medication' => 'Losartán potásico 50 mg',
-                'cum_code' => '19934561-01',
+                'cum_code' => '59606-10',
                 'concentration' => '50 mg',
                 'pharmaceutical_form' => 'Tableta recubierta',
                 'quantity' => 60,
@@ -447,7 +447,7 @@ test('RIPS 2026 serializes professional ID, CUM medications, otrosServicios, val
         $servicios = $payload['usuarios'][0]['servicios'];
 
         expect($servicios['consultas'][0]['numDocumentoIdentificacion'])->toBe('1020304050')
-            ->and($servicios['medicamentos'][0]['codTecnologiaSalud'])->toBe('19934561-01')
+            ->and($servicios['medicamentos'][0]['codTecnologiaSalud'])->toBe('59606-10')
             ->and($servicios['medicamentos'][0]['concentracionMedicamento'])->toBe(0)
             ->and($servicios['medicamentos'][0]['cantidadMedicamento'])->toBe(60)
             ->and($servicios['otrosServicios'])->toHaveCount(1)
