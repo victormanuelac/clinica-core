@@ -115,7 +115,7 @@ test('each JSON section carries exactly the official fields in the official orde
         [],
         ['cups_code' => '895100', 'service_group_code' => '02', 'service_code' => '706'],
         ['cups_code' => 'INS-01', 'service_group_code' => 'OS01'],
-    ], prescriptions: [['medication' => 'Losartán', 'cum_code' => '19934561-01', 'unit_measure' => 'TAB', 'quantity' => 30, 'treatment_days' => 30, 'unit_value' => '100.00']]);
+    ], prescriptions: [['medication' => 'Losartán', 'cum_code' => '59606-10', 'unit_measure' => 'TAB', 'quantity' => 30, 'treatment_days' => 30, 'unit_value' => '100.00']]);
 
     $payload = ripsPayload($this->tenant, $encounter);
     $user = $payload['usuarios'][0];

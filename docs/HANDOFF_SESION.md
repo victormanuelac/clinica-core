@@ -1,8 +1,22 @@
 # Handoff de Sesión — `clinica-core`
 
+## 2026-12-25 — Paso 4 de la evaluación: catálogos oficiales y Fluvia
+
+### Alcance (rama `feature/step4-official-catalogs-fluvia`, sin fusionar)
+1. Catálogos completos con `clinica:sync-official-catalogs` (`app/Services/Catalogs`, `SyncOfficialCatalogAction`). Carga real del 2026-12-25: CIE-10 12.634, CIE-11 17.735, CUPS 10.016 y CUM 39.872.
+2. Cliente Fluvia ajustado al contrato real (`docs/06`, sección 6). Los endpoints están en el repositorio de Fluvia, rama `feature/api-v1-clinica-operacion`.
+
+Regresión en `tests/Feature/Catalogs/OfficialCatalogSyncTest.php` y `tests/Feature/Integrations/FluviaSyncAndWebhookTest.php`. Ciclo real probado entre ambas aplicaciones con MySQL 8.4 y MariaDB 12.3: recaudo, factura, honorarios, consumo, pago de la EPS y avisos.
+
+### Pendientes
+1. Desplegar primero Fluvia y luego la clínica; después ejecutar la carga de catálogos en cada servidor.
+2. Ninguna pantalla registra consumos de inventario.
+3. Los códigos IUM no se cargan.
+4. Paso 5: ciclo completo en habilitación con DIAN y MUV.
+
 ## 2026-12-25 — Paso 3 de la evaluación: honorarios, contrato y respaldos
 
-### Alcance (rama `fix/step3-fees-contract-backups`, sin fusionar)
+### Alcance (rama `fix/step3-fees-contract-backups`, fusionada en `develop` con el PR #14)
 1. Honorarios por fecha de visita (`VisitFeeCalculator`, `SettleVisitingScheduleFeesAction`, tabla `specialist_visit_settlements`), sin valores inventados.
 2. El contrato de una atención abierta se puede quitar o cambiar, con sus tarifas (`AutosaveClinicalEvolutionAction`, `/hce`).
 3. Respaldo de base y archivos clínicos, restauración validada, prueba semanal y programación por cron (`docker/scripts/`, guía en `docs/10`).
@@ -43,7 +57,7 @@ Sin cambios de esquema. Regresión en `tests/Feature/Audit/BillingAndSignatureIn
 ### Pendientes detectados
 1. No existe función para reasignar una atención abierta a otro profesional.
 2. Resuelto en el paso 3: base de $85.000 en `SettleVisitingScheduleFeesAction`.
-3. `ProcessFluviaWebhookAction` (recaudo clínico) suma `paid_amount`; falta confirmar con Fluvia si envía el abono o el acumulado.
+3. Resuelto en el paso 4: `ProcessFluviaWebhookAction` trata `paid_amount` como acumulado.
 4. Resueltos en el paso 2: FEV de particulares sin contrato y líneas RIPS en 0 con valor manual.
 
 ## 2026-12-24 — Remediación Integral de Auditoría (Bloques A, B y C)

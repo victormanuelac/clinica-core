@@ -112,6 +112,16 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
                 ],
             );
 
+            // El ReTHUS no identifica a un tercero ante la DIAN: sin documento no se causa.
+            if (blank($professional->document_number)) {
+                $log->update([
+                    'status' => ErpSyncStatus::Failed,
+                    'error_code' => 'PROFESSIONAL_DOCUMENT_MISSING',
+                ]);
+
+                return;
+            }
+
             try {
                 // Cero PHI: únicamente datos del especialista, fecha de jornada y monto a causar.
                 $result = $fluviaClient->syncVisitingSpecialistFee(
@@ -119,7 +129,8 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
                     new FluviaVisitingFeePayload(
                         idempotencyKey: $this->idempotencyKey,
                         scheduleReference: $scheduleReference,
-                        professionalDocument: $professional->rethus_number,
+                        professionalDocumentType: $professional->document_type ?? 'CC',
+                        professionalDocument: $professional->document_number,
                         professionalName: $professionalUser !== null ? $professionalUser->name : 'Especialista Visitante',
                         specialty: $professional->specialty,
                         visitDate: $visitDate->toDateString(),

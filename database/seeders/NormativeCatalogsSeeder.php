@@ -42,12 +42,12 @@ class NormativeCatalogsSeeder extends Seeder
             ['system' => DiagnosisSystem::Cie11->value, 'code' => 'CA23', 'description' => 'Asma', 'chapter' => 'Enfermedades del sistema respiratorio'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => 'DA22', 'description' => 'Enfermedad por reflujo gastroesofágico', 'chapter' => 'Enfermedades del sistema digestivo'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => 'DA42', 'description' => 'Gastritis', 'chapter' => 'Enfermedades del sistema digestivo'],
-            ['system' => DiagnosisSystem::Cie11->value, 'code' => 'ME84', 'description' => 'Dolor lumbar', 'chapter' => 'Síntomas o signos osteomusculares'],
+            ['system' => DiagnosisSystem::Cie11->value, 'code' => 'ME84', 'description' => 'Dolor vertebral', 'chapter' => 'Síntomas o signos osteomusculares'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => 'FA01', 'description' => 'Osteoartritis de la rodilla', 'chapter' => 'Enfermedades del sistema osteomuscular'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => '8A80', 'description' => 'Migraña', 'chapter' => 'Enfermedades del sistema nervioso'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => 'GC08', 'description' => 'Infección de vías urinarias', 'chapter' => 'Enfermedades del sistema genitourinario'],
             ['system' => DiagnosisSystem::Cie11->value, 'code' => '6B00', 'description' => 'Trastorno de ansiedad generalizada', 'chapter' => 'Trastornos mentales'],
-            ['system' => DiagnosisSystem::Cie11->value, 'code' => 'QA00', 'description' => 'Contacto con los servicios de salud para examen general', 'chapter' => 'Factores que influyen en el estado de salud'],
+            ['system' => DiagnosisSystem::Cie11->value, 'code' => 'QA00', 'description' => 'Examen general o investigación de personas sin síntomas ni información sobre el diagnóstico', 'chapter' => 'Factores que influyen en el estado de salud'],
         ];
 
         foreach ($diagnoses as $item) {
@@ -60,21 +60,21 @@ class NormativeCatalogsSeeder extends Seeder
         $procedures = [
             ['code' => '890201', 'description' => 'Consulta de primera vez por medicina general', 'group_code' => '01', 'service_code' => '328'],
             ['code' => '890301', 'description' => 'Consulta de control o de seguimiento por medicina general', 'group_code' => '01', 'service_code' => '328'],
-            ['code' => '890202', 'description' => 'Consulta de primera vez por medicina especializada', 'group_code' => '01'],
-            ['code' => '890302', 'description' => 'Consulta de control o de seguimiento por medicina especializada', 'group_code' => '01'],
+            ['code' => '890202', 'description' => 'Consulta de primera vez por otras especialidades médicas', 'group_code' => '01'],
+            ['code' => '890302', 'description' => 'Consulta de control o de seguimiento por otras especialidades médicas', 'group_code' => '01'],
             ['code' => '890283', 'description' => 'Consulta de primera vez por pediatría', 'group_code' => '01', 'service_code' => '342'],
             ['code' => '890383', 'description' => 'Consulta de control o de seguimiento por pediatría', 'group_code' => '01', 'service_code' => '342'],
             ['code' => '890250', 'description' => 'Consulta de primera vez por ginecología y obstetricia', 'group_code' => '01', 'service_code' => '320'],
             ['code' => '890350', 'description' => 'Consulta de control o de seguimiento por ginecología y obstetricia', 'group_code' => '01', 'service_code' => '320'],
             ['code' => '890228', 'description' => 'Consulta de primera vez por cardiología', 'group_code' => '01', 'service_code' => '302'],
-            ['code' => '890278', 'description' => 'Consulta de primera vez por ortopedia y traumatología', 'group_code' => '01', 'service_code' => '339'],
-            ['code' => '890238', 'description' => 'Consulta de primera vez por dermatología', 'group_code' => '01', 'service_code' => '308'],
+            ['code' => '890280', 'description' => 'Consulta de primera vez por ortopedia y traumatología', 'group_code' => '01', 'service_code' => '339'],
+            ['code' => '890242', 'description' => 'Consulta de primera vez por dermatología', 'group_code' => '01', 'service_code' => '308'],
             ['code' => '890274', 'description' => 'Consulta de primera vez por neurología', 'group_code' => '01', 'service_code' => '332'],
             ['code' => '890208', 'description' => 'Consulta de primera vez por psicología', 'group_code' => '01', 'service_code' => '344'],
-            ['code' => '895100', 'description' => 'Electrocardiograma de ritmo o de superficie SOD', 'group_code' => '02'],
+            ['code' => '895101', 'description' => 'Electrocardiograma de ritmo o de superficie', 'group_code' => '02'],
             ['code' => '902210', 'description' => 'Hemograma IV (hemoglobina, hematocrito, recuento de eritrocitos, leucocitos y plaquetas)', 'group_code' => '02', 'service_code' => '706'],
             ['code' => '903841', 'description' => 'Glucosa en suero u otro fluido diferente a orina', 'group_code' => '02', 'service_code' => '706'],
-            ['code' => '903818', 'description' => 'Colesterol total y perfil lipídico', 'group_code' => '02', 'service_code' => '706'],
+            ['code' => '903818', 'description' => 'Colesterol total', 'group_code' => '02', 'service_code' => '706'],
             ['code' => '903895', 'description' => 'Creatinina en suero u otros fluidos', 'group_code' => '02', 'service_code' => '706'],
         ];
 
@@ -85,26 +85,26 @@ class NormativeCatalogsSeeder extends Seeder
             );
         }
 
+        // CUM reales de INVIMA. El catálogo completo lo carga `clinica:sync-official-catalogs`.
         $medications = [
-            ['cum_code' => '19934561-01', 'ium_code' => '1C10000101', 'dci_name' => 'Losartán potásico', 'concentration' => '50 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19912345-01', 'ium_code' => '1A10000201', 'dci_name' => 'Metformina clorhidrato', 'concentration' => '850 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19945678-01', 'ium_code' => '1C10000301', 'dci_name' => 'Atorvastatina cálcica', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19923456-01', 'ium_code' => '1A02000401', 'dci_name' => 'Omeprazol', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Cápsula con gránulos gastrorresistentes', 'unit_measure' => 'CAP'],
-            ['cum_code' => '19900112-01', 'ium_code' => '1N02000501', 'dci_name' => 'Acetaminofén (Paracetamol)', 'concentration' => '500 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19956789-01', 'ium_code' => '1H03000601', 'dci_name' => 'Levotiroxina sódica', 'concentration' => '50 mcg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19967890-01', 'ium_code' => '1J01000701', 'dci_name' => 'Amoxicilina', 'concentration' => '500 mg', 'pharmaceutical_form' => 'Cápsula dura', 'unit_measure' => 'CAP'],
-            ['cum_code' => '19978901-01', 'ium_code' => '1C09000801', 'dci_name' => 'Enalapril maleato', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19989012-01', 'ium_code' => '1C03000901', 'dci_name' => 'Hidroclorotiazida', 'concentration' => '25 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19990123-01', 'ium_code' => '1R03001001', 'dci_name' => 'Salbutamol sulfato', 'concentration' => '100 mcg/dosis', 'pharmaceutical_form' => 'Suspensión para inhalación', 'unit_measure' => 'INH'],
-            ['cum_code' => '19911223-01', 'ium_code' => '1M01001101', 'dci_name' => 'Ibuprofeno', 'concentration' => '400 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
-            ['cum_code' => '19922334-01', 'ium_code' => '1B01001201', 'dci_name' => 'Ácido acetilsalicílico', 'concentration' => '100 mg', 'pharmaceutical_form' => 'Tableta recubierta entérica', 'unit_measure' => 'TAB'],
+            ['cum_code' => '59606-10', 'dci_name' => 'Losartán potásico', 'concentration' => '50 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '59502-4', 'dci_name' => 'Metformina clorhidrato', 'concentration' => '850 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '212444-21', 'dci_name' => 'Atorvastatina cálcica', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '16478-1', 'dci_name' => 'Omeprazol', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Cápsula con gránulos gastrorresistentes', 'unit_measure' => 'CAP'],
+            ['cum_code' => '25040-1', 'dci_name' => 'Acetaminofén (Paracetamol)', 'concentration' => '500 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '19930428-2', 'dci_name' => 'Levotiroxina sódica', 'concentration' => '50 mcg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '22606-5', 'dci_name' => 'Amoxicilina', 'concentration' => '500 mg', 'pharmaceutical_form' => 'Cápsula dura', 'unit_measure' => 'CAP'],
+            ['cum_code' => '23187-3', 'dci_name' => 'Enalapril maleato', 'concentration' => '20 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '9813-5', 'dci_name' => 'Hidroclorotiazida', 'concentration' => '25 mg', 'pharmaceutical_form' => 'Tableta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '19900625-1', 'dci_name' => 'Salbutamol sulfato', 'concentration' => '100 mcg/dosis', 'pharmaceutical_form' => 'Suspensión para inhalación', 'unit_measure' => 'INH'],
+            ['cum_code' => '43334-1', 'dci_name' => 'Ibuprofeno', 'concentration' => '400 mg', 'pharmaceutical_form' => 'Tableta recubierta', 'unit_measure' => 'TAB'],
+            ['cum_code' => '1983281-3', 'dci_name' => 'Ácido acetilsalicílico', 'concentration' => '100 mg', 'pharmaceutical_form' => 'Tableta recubierta entérica', 'unit_measure' => 'TAB'],
         ];
 
         foreach ($medications as $medication) {
             MedicationCode::query()->updateOrCreate(
                 ['cum_code' => $medication['cum_code']],
                 [
-                    'ium_code' => $medication['ium_code'],
                     'dci_name' => $medication['dci_name'],
                     'concentration' => $medication['concentration'],
                     'pharmaceutical_form' => $medication['pharmaceutical_form'],

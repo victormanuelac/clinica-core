@@ -381,7 +381,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         $this->authorize('update', $this->encounter);
 
         $med = MedicationCode::query()->active()->findOrFail($medicationCodeId);
-        $this->newMedication = trim($med->dci_name.($med->concentration ? ' '.$med->concentration : ''));
+        // Se prescribe por denominación común (DCI); la marca solo ayuda a elegir la presentación.
+        $this->newMedication = mb_substr(trim($med->dci_name.($med->concentration ? ' '.$med->concentration : '')), 0, 160);
         $this->newCumCode = $med->cum_code;
         $this->newIumCode = $med->ium_code ?? '';
         $this->newConcentration = $med->concentration ?? '';
@@ -734,7 +735,8 @@ return new #[Title('Atención Clínica (HCE)')] class extends Component
         return MedicationCode::query()
             ->active()
             ->search($query)
-            ->limit(6)
+            ->orderBy('dci_name')
+            ->limit(12)
             ->get();
     }
 

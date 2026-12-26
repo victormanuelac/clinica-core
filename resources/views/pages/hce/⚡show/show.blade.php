@@ -585,7 +585,7 @@
                                     name="medicationQuery"
                                     wire:model.live.debounce.250ms="medicationQuery"
                                     label="Buscar en catálogo CUM / IUM / DCI"
-                                    placeholder="Ej. Losartán, Metformina, 19934561-01"
+                                    placeholder="Ej. Losartán, Metformina, 59606-10"
                                 />
                                 @if ($this->matchingMedications->isNotEmpty())
                                     <div class="divide-y divide-stark-border rounded-sm border-2 border-stark-dark bg-stark-surface">
@@ -595,8 +595,13 @@
                                                 wire:click="selectMedication({{ $medOption->id }})"
                                                 class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-stark-surface2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stark-dark"
                                             >
-                                                <span class="font-medium text-stark-text">{{ $medOption->dci_name }} {{ $medOption->concentration }}</span>
-                                                <span class="font-mono font-bold tabular-nums text-stark-dark">CUM {{ $medOption->cum_code }}</span>
+                                                <span class="min-w-0">
+                                                    <span class="block font-medium text-stark-text">{{ $medOption->dci_name }} {{ $medOption->concentration }}</span>
+                                                    @if ($medOption->product_name)
+                                                        <span class="block text-[11px] text-stark-muted">{{ $medOption->product_name }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="shrink-0 font-mono font-bold tabular-nums text-stark-dark">CUM {{ $medOption->cum_code }}</span>
                                             </button>
                                         @endforeach
                                     </div>
@@ -604,7 +609,7 @@
                             </div>
                             <div class="grid gap-2 sm:grid-cols-2">
                                 <x-stark-input name="newMedication" wire:model="newMedication" label="Medicamento" placeholder="Losartán 50 mg" />
-                                <x-stark-input name="newCumCode" wire:model="newCumCode" label="Código CUM (opcional)" placeholder="19934561-01" />
+                                <x-stark-input name="newCumCode" wire:model="newCumCode" label="Código CUM (opcional)" placeholder="59606-10" />
                                 <x-stark-input name="newDosage" wire:model="newDosage" label="Dosis" placeholder="1 tableta" />
                                 <x-stark-input name="newFrequency" wire:model="newFrequency" label="Frecuencia" placeholder="Cada 12 horas" />
                                 <x-stark-input name="newDuration" wire:model="newDuration" label="Duración" placeholder="30 días" />

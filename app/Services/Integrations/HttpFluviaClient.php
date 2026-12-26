@@ -11,9 +11,12 @@ use App\Data\Integrations\Fluvia\FluviaReceiptPayload;
 use App\Data\Integrations\Fluvia\FluviaThirdPartyPayload;
 use App\Data\Integrations\Fluvia\FluviaVisitingFeePayload;
 use App\Models\ErpConnection;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 class HttpFluviaClient implements FluviaClientInterface
 {
@@ -168,6 +171,13 @@ class HttpFluviaClient implements FluviaClientInterface
             ->withHeaders($headers)
             ->acceptJson()
             ->timeout(10)
-            ->retry(2, 200);
+            // Sin `throw`: un 404 del turno de caja es una respuesta válida, no una falla.
+            ->retry(2, 200, $this->isTransient(...), throw: false);
+    }
+
+    private function isTransient(Throwable $exception): bool
+    {
+        return $exception instanceof ConnectionException
+            || ($exception instanceof RequestException && ($exception->response->serverError() || $exception->response->status() === 429));
     }
 }

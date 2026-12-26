@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Integrations\DispatchInventoryConsumptionToFluviaAction;
+use App\Data\Integrations\Fluvia\FluviaThirdPartyPayload;
 use App\Enums\ClinicRole;
 use App\Enums\ColombianDocumentType;
 use App\Enums\DianInvoiceStatus;
@@ -16,6 +17,7 @@ use App\Models\HealthInvoice;
 use App\Models\Patient;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Integrations\HttpFluviaClient;
 use App\Support\Tenancy\TenantContext;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
@@ -208,4 +210,44 @@ test('admin can configure Fluvia ERP connection from UI and dispatch inventory c
         && $request->hasHeader('X-Tenant-Host', 'ips-erp-cfg.fluvia.cloud')
         && $request->hasHeader('Idempotency-Key')
         && str_contains($request->body(), 'INS-GUANTE-M'));
+});
+
+test('Fluvia sends the cumulative paid amount, so partial payments are not added twice', function (): void {
+    $tenant = Tenant::factory()->create(['subdomain' => 'ips-acumulado']);
+    app(TenantContext::class)->runForTenant($tenant, fn () => ErpConnection::factory()->for($tenant)->create([
+        'webhook_secret_encrypted' => 'whsec_acumulado',
+        'is_active' => true,
+    ]));
+    $invoice = HealthInvoice::factory()->for($tenant)->create([
+        'invoice_number' => 'CLIN90077', 'total_amount' => '100000.00', 'paid_amount' => '20000.00',
+    ]);
+
+    foreach (['evt-a' => 50000, 'evt-b' => 80000, 'evt-atrasado' => 50000] as $eventId => $paid) {
+        $body = json_encode(['event_id' => $eventId, 'event' => 'cartera.abono_registrado', 'invoice_number' => 'CLIN90077', 'paid_amount' => $paid], JSON_THROW_ON_ERROR);
+        $timestamp = (string) now()->timestamp;
+        $this->call('POST', '/api/webhooks/fluvia/ips-acumulado', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_FLUVIA_TIMESTAMP' => $timestamp,
+            'HTTP_X_FLUVIA_SIGNATURE' => 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, 'whsec_acumulado'),
+        ], $body)->assertOk();
+    }
+
+    expect((float) $invoice->fresh()?->paid_amount)->toBe(80000.0);
+});
+
+test('a closed cash shift is reported as such and client errors are not retried', function (): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/api/v1/cajas/turno-activo' => Http::response(['message' => 'No hay un turno de caja abierto.'], 404),
+        '*/api/v1/terceros/upsert' => Http::response(['message' => 'inválido'], 422),
+    ]);
+    $tenant = Tenant::factory()->create();
+    $connection = app(TenantContext::class)->runForTenant($tenant, fn () => ErpConnection::factory()->for($tenant)->create());
+    $client = new HttpFluviaClient;
+
+    expect($client->getActiveCashShift($connection))->toBeNull()
+        ->and(fn () => $client->upsertThirdParty($connection, new FluviaThirdPartyPayload('x', 'CC', '1', 'Ana'), 'k'))
+        ->toThrow(RuntimeException::class, 'HTTP 422');
+
+    Http::assertSentCount(2);
 });

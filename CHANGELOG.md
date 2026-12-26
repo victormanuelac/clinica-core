@@ -5,6 +5,8 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 ## [Unreleased]
 
 ### Added
+- `clinica:sync-official-catalogs` descarga CIE-10 y CUPS (SISPRO), CIE-11 (OMS) y CUM (INVIMA). Inactiva los códigos retirados, nunca borra, y no aplica nada si la descarga llega incompleta. Admite `--dry-run`.
+- Nombre comercial del medicamento (`medication_codes.product_name`, migración `2026_12_25_220001`) visible en la fórmula y en `/catalogos`.
 - Liquidación de honorarios por fecha de visita (`specialist_visit_settlements`, migración `2026_12_25_210001`), con vista previa del cálculo y valor manual opcional en `/medicos`.
 - `docker/scripts/verify-backup.sh` restaura el último respaldo en un MySQL desechable y confirma que estén todos los archivos citados en la base. `docker/scripts/install-backup-cron.sh` programa el respaldo diario y esa prueba semanal.
 - Tablas oficiales SISPRO en `config/rips_tables.php` y captura de los datos que exige el RIPS: tipo de usuario e incapacidad en la atención, país de residencia y origen en pacientes, documento y servicio habilitado (REPS) en médicos, servicio por CUPS, y cantidad, unidad de dispensación y valor unitario en la fórmula.
@@ -21,6 +23,10 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 - Nuevo estado `superseded` («Reemplazado por FEV») en `MuvStatus` para los borradores RIPS sin factura de una atención que luego se factura.
 
 ### Fixed
+- Los catálogos de ejemplo traían CUPS mal rotulados y CUM inexistentes; ahora usan códigos oficiales y la migración corrige los CUPS ya sembrados.
+- Fluvia: el estado de la cartera se toma como acumulado y ya no suma dos veces cada abono.
+- Fluvia: los honorarios se envían con el documento real del médico, no con su ReTHUS. Sin documento no se envían y queda el motivo en la bitácora.
+- Fluvia: consultar la caja sin turno abierto ya no se trata como un error de conexión.
 - Liquidar una visita ya no cierra la jornada recurrente ni deja sin pagar las demás fechas.
 - Eliminados la base de $85.000 y el 60 % por defecto en honorarios: si falta un dato, se pide. El porcentaje se calcula sobre servicios, sin medicamentos ni facturas rechazadas.
 - Se puede quitar el contrato de una atención para pasarla a particular; los valores que venían de su tarifa se retiran y los escritos a mano se conservan.
