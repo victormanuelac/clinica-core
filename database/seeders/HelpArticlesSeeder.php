@@ -53,7 +53,7 @@ class HelpArticlesSeeder extends Seeder
                 'slug' => 'especialistas-visitantes-jornadas-honorarios',
                 'title' => 'Programar jornadas de especialistas visitantes y liquidar honorarios',
                 'summary' => 'Define recurrencias, cupos por jornada y causación CxP hacia Fluvia ERP.',
-                'content_markdown' => "1. En **Médicos y especialistas** crea el perfil con tipo de contrato *Especialista visitante*.\n2. En **Jornadas visitantes** define el patrón de recurrencia (ej. primer y tercer viernes), cupo máximo y regla de honorarios.\n3. Al finalizar la jornada, cambia el estado a *Completada* para generar el resumen de liquidación.",
+                'content_markdown' => "1. En **Médicos y especialistas** crea el perfil con tipo de contrato *Especialista visitante*.\n2. En **Jornadas visitantes** define el patrón de recurrencia (ej. primer y tercer viernes), cupo máximo y regla de honorarios.\n3. Con la jornada en estado *Confirmada*, pulsa **Liquidar honorarios** después de cada visita y elige la fecha. Una jornada recurrente sigue activa para las siguientes.\n4. Revisa el cálculo o escribe un valor manual. Cada visita crea su propia cuenta por pagar en Fluvia ERP.",
                 'kind' => HelpArticleKind::Training,
                 'estimated_minutes' => 2,
                 'target_routes' => ['specialists.index', 'professionals.index', 'agenda.index'],

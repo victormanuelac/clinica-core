@@ -11,11 +11,13 @@ use App\Actions\Specialists\SettleVisitingScheduleFeesAction;
 use App\Actions\Specialists\TransitionVisitScheduleStatusAction;
 use App\Enums\ClinicPermission;
 use App\Enums\ProfessionalContractType;
+use App\Enums\VisitFeeBasis;
 use App\Enums\VisitScheduleStatus;
 use App\Models\ConsultingRoom;
 use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
 use App\Models\User;
+use App\Services\Specialists\VisitFeeCalculator;
 use App\Services\Tenancy\TenantFeatureService;
 use App\Support\Rips\RipsReference;
 use App\Support\Tenancy\TenantContext;
@@ -24,6 +26,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -100,6 +103,12 @@ trait HasUnifiedProfessionalsModule
     public string $notes = '';
 
     public string $schedule_status = 'published';
+
+    public ?int $settlingScheduleId = null;
+
+    public string $settlement_date = '';
+
+    public string $settlement_amount = '';
 
     protected function initUnifiedModule(string $defaultTab = 'directorio'): void
     {
@@ -471,14 +480,25 @@ trait HasUnifiedProfessionalsModule
         Flux::toast(variant: 'success', text: 'Estado de jornada actualizado.');
     }
 
-    public function settleFees(int $scheduleId, SettleVisitingScheduleFeesAction $action): void
+    public function openSettlement(int $scheduleId, VisitFeeCalculator $calculator): void
     {
-        if (! $this->visitingSpecialistsEnabled()) {
-            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
-        }
+        $schedule = $this->settleableSchedule($scheduleId);
 
-        $schedule = SpecialistVisitSchedule::query()->findOrFail($scheduleId);
-        $this->authorize('settleFees', $schedule);
+        $this->settlingScheduleId = $schedule->id;
+        $this->settlement_date = $calculator->pendingDates($schedule)[0] ?? '';
+        $this->settlement_amount = '';
+        $this->resetValidation(['settlement_date', 'settlement_amount']);
+        $this->dispatch('open-stark-modal', 'settle-fees-modal');
+    }
+
+    public function settleFees(SettleVisitingScheduleFeesAction $action): void
+    {
+        $schedule = $this->settleableSchedule((int) $this->settlingScheduleId);
+
+        $validated = $this->validate([
+            'settlement_date' => ['required', 'date_format:Y-m-d'],
+            'settlement_amount' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
+        ]);
 
         $user = Auth::user();
 
@@ -486,12 +506,64 @@ trait HasUnifiedProfessionalsModule
             abort(403);
         }
 
-        $settled = $action->handle($schedule, $user);
+        $manual = $validated['settlement_amount'] ?? null;
+        $settlement = $action->handle(
+            $schedule,
+            $validated['settlement_date'],
+            $user,
+            $manual !== null && $manual !== '' ? (float) $manual : null,
+        );
+
+        $this->reset(['settlingScheduleId', 'settlement_date', 'settlement_amount']);
+        $this->dispatch('close-stark-modal', 'settle-fees-modal');
 
         Flux::toast(
             variant: 'success',
-            text: sprintf('Honorarios liquidados por COP %s y enviados a CxP Fluvia.', number_format((float) $settled->settlement_amount, 0, ',', '.')),
+            text: sprintf(
+                'Honorarios de la visita del %s liquidados por COP %s.',
+                $settlement->visit_date->format('d/m/Y'),
+                number_format((float) $settlement->amount, 0, ',', '.'),
+            ),
         );
+    }
+
+    /**
+     * @return array{schedule: SpecialistVisitSchedule, dates: list<string>, fee: array{basis: VisitFeeBasis, attended: int, base: float|null, percentage: float|null, amount: float}|null, error: string|null}|null
+     */
+    #[Computed]
+    public function settlementPreview(): ?array
+    {
+        if ($this->settlingScheduleId === null) {
+            return null;
+        }
+
+        $schedule = $this->settleableSchedule($this->settlingScheduleId);
+        $calculator = app(VisitFeeCalculator::class);
+        $dates = $calculator->pendingDates($schedule);
+        $fee = null;
+        $error = null;
+
+        if (in_array($this->settlement_date, $dates, true)) {
+            try {
+                $fee = $calculator->calculate($schedule, $this->settlement_date);
+            } catch (ValidationException $exception) {
+                $error = $exception->getMessage();
+            }
+        }
+
+        return ['schedule' => $schedule, 'dates' => $dates, 'fee' => $fee, 'error' => $error];
+    }
+
+    private function settleableSchedule(int $scheduleId): SpecialistVisitSchedule
+    {
+        if (! $this->visitingSpecialistsEnabled()) {
+            abort(403, 'El módulo de especialistas visitantes no está habilitado en tu plan SaaS actual.');
+        }
+
+        $schedule = SpecialistVisitSchedule::query()->with(['professional.user'])->findOrFail($scheduleId);
+        $this->authorize('settleFees', $schedule);
+
+        return $schedule;
     }
 
     /**
@@ -593,7 +665,7 @@ trait HasUnifiedProfessionalsModule
     public function schedules(): Collection
     {
         return SpecialistVisitSchedule::query()
-            ->with(['professional.user'])
+            ->with(['professional.user', 'settlements' => static fn ($q) => $q->orderByDesc('visit_date')])
             ->withCount(['appointments as active_appointments_count' => static fn ($q) => $q->active()])
             ->orderByDesc('start_date')
             ->get();

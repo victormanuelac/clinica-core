@@ -86,7 +86,7 @@ flowchart TB
   * **Patrón de recurrencia:** Expresión estructurada (`RRULE` / JSON), por ejemplo: *primer y tercer viernes de cada mes*, *último sábado del mes* o fechas específicas.
   * **Capacidad y duración:** Cupo máximo de pacientes por jornada, duración por consulta y hora de inicio/fin.
   * **Estado de la jornada:** `borrador`, `publicada`, `confirmada`, `completada`, `cancelada`.
-  * **Regla de honorarios:** Porcentaje por consulta o tarifa fija por procedimiento para generar el resumen de liquidación hacia Cuentas por Pagar en Fluvia ERP.
+  * **Regla de honorarios:** cada fecha de visita se liquida por separado y una sola vez (`LIQUIDACION_VISITA`): tarifa fija por visita, porcentaje de los servicios atendidos ese día o valor manual. Cada liquidación causa su propia cuenta por pagar en Fluvia ERP.
 
 ---
 
@@ -122,6 +122,7 @@ erDiagram
     PATIENT ||--o{ APPOINTMENT : agenda
     PROFESSIONAL ||--o{ APPOINTMENT : atiende
     DISPONIBILIDAD_VISITA_ESPECIALISTA ||--o{ APPOINTMENT : asigna_cupo
+    DISPONIBILIDAD_VISITA_ESPECIALISTA ||--o{ LIQUIDACION_VISITA : liquida
 
     APPOINTMENT ||--o| CLINICAL_ENCOUNTER : origina
     PATIENT ||--o{ CLINICAL_ENCOUNTER : historial
@@ -193,6 +194,19 @@ erDiagram
         int max_slots
         int slot_duration_minutes
         enum status "draft | published | confirmed | completed | cancelled"
+    }
+
+    LIQUIDACION_VISITA {
+        bigint id PK
+        bigint tenant_id FK
+        bigint specialist_visit_schedule_id FK
+        date visit_date "única por jornada"
+        enum basis "fixed | percentage | manual"
+        int attended_appointments_count
+        decimal base_amount "nullable"
+        decimal fee_percentage "nullable"
+        decimal amount
+        string fluvia_payable_id "nullable"
     }
 
     PATIENT {

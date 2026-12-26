@@ -13,6 +13,7 @@ use App\Models\ClinicalDiagnosis;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalEvolution;
 use App\Models\ClinicalProcedure;
+use App\Models\PayerContract;
 use App\Models\User;
 use App\Support\Clinical\VitalSignsCalculator;
 use App\Support\Rips\RipsReference;
@@ -119,7 +120,9 @@ readonly class AutosaveClinicalEvolutionAction
             $this->assertOfficialCodes($data);
 
             $lockedEncounter->update([
-                'payer_contract_id' => $data['payer_contract_id'] ?? $lockedEncounter->payer_contract_id,
+                'payer_contract_id' => array_key_exists('payer_contract_id', $data)
+                    ? $this->payerContractId($data['payer_contract_id'])
+                    : $lockedEncounter->payer_contract_id,
                 'attention_purpose_code' => $data['attention_purpose_code'] ?? $lockedEncounter->attention_purpose_code,
                 'external_cause_code' => $data['external_cause_code'] ?? $lockedEncounter->external_cause_code,
                 'user_type_code' => array_key_exists('user_type_code', $data)
@@ -217,6 +220,18 @@ readonly class AutosaveClinicalEvolutionAction
 
             return $lockedEncounter->load(['patient', 'professional.user', 'evolution', 'diagnoses', 'procedures']);
         });
+    }
+
+    /**
+     * Nulo significa atención particular. El alcance por clínica impide asociar un contrato ajeno.
+     */
+    private function payerContractId(?int $contractId): ?int
+    {
+        if ($contractId !== null && ! PayerContract::query()->whereKey($contractId)->exists()) {
+            throw ValidationException::withMessages(['payer_contract_id' => 'El contrato seleccionado no existe en esta clínica.']);
+        }
+
+        return $contractId;
     }
 
     /**

@@ -101,14 +101,14 @@ readonly class RipsChargeCalculator
         return $scaled;
     }
 
-    private function proceduresTotal(ClinicalEncounter $encounter): float
+    public function proceduresTotal(ClinicalEncounter $encounter): float
     {
         return (float) $encounter->procedures->sum(
             static fn (ClinicalProcedure $procedure): float => (float) ($procedure->unit_value ?? 0) * $procedure->quantity,
         );
     }
 
-    private function dispensingTotal(ClinicalEncounter $encounter): float
+    public function dispensingTotal(ClinicalEncounter $encounter): float
     {
         return round(array_sum(array_map(
             static fn (array $item): float => $item['quantity'] * $item['unit_value'],

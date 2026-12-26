@@ -12,6 +12,7 @@ use App\Models\ErpConnection;
 use App\Models\ErpSyncLog;
 use App\Models\Professional;
 use App\Models\SpecialistVisitSchedule;
+use App\Models\SpecialistVisitSettlement;
 use App\Models\Tenant;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,6 +29,8 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
         public readonly int $tenantId,
         public readonly int $scheduleId,
         public readonly string $idempotencyKey,
+        /** Nulo solo en liquidaciones anteriores al detalle por fecha de visita. */
+        public readonly ?int $settlementId = null,
     ) {
         $this->onQueue('integrations');
     }
@@ -61,12 +64,24 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
                 ->with(['professional.user'])
                 ->find($this->scheduleId);
 
-            if (
-                ! $schedule instanceof SpecialistVisitSchedule
-                || $schedule->settlement_amount === null
-                || (float) $schedule->settlement_amount <= 0.0
-                || $schedule->fluvia_payable_id !== null
-            ) {
+            if (! $schedule instanceof SpecialistVisitSchedule) {
+                return;
+            }
+
+            $settlement = $this->settlementId !== null
+                ? $schedule->settlements()->whereKey($this->settlementId)->first()
+                : null;
+
+            if ($this->settlementId !== null && ! $settlement instanceof SpecialistVisitSettlement) {
+                return;
+            }
+
+            $source = $settlement ?? $schedule;
+            $feeAmount = (float) ($settlement !== null ? $settlement->amount : $schedule->settlement_amount);
+            $visitDate = $settlement !== null ? $settlement->visit_date : $schedule->start_date;
+            $attended = $settlement !== null ? $settlement->attended_appointments_count : $schedule->occupiedSlotsCount();
+
+            if ($feeAmount <= 0.0 || $source->fluvia_payable_id !== null) {
                 return;
             }
 
@@ -77,7 +92,7 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
             }
 
             $professionalUser = $professional->user;
-            $scheduleReference = sprintf('VIS-%d-%s', $schedule->id, $schedule->start_date->format('Ymd'));
+            $scheduleReference = sprintf('VIS-%d-%s', $schedule->id, $visitDate->format('Ymd'));
 
             $log = ErpSyncLog::query()->firstOrCreate(
                 [
@@ -86,13 +101,13 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
                 ],
                 [
                     'direction' => ErpSyncDirection::Outbound,
-                    'entity_type' => SpecialistVisitSchedule::class,
-                    'entity_id' => $schedule->id,
+                    'entity_type' => $source::class,
+                    'entity_id' => $source->id,
                     'endpoint' => '/api/v1/cuentas-por-pagar/honorarios',
                     'status' => ErpSyncStatus::Queued,
                     'payload_summary' => [
                         'schedule_reference' => $scheduleReference,
-                        'fee_amount' => (float) $schedule->settlement_amount,
+                        'fee_amount' => $feeAmount,
                     ],
                 ],
             );
@@ -107,13 +122,13 @@ class SyncVisitingFeeToFluviaJob implements ShouldQueue
                         professionalDocument: $professional->rethus_number,
                         professionalName: $professionalUser !== null ? $professionalUser->name : 'Especialista Visitante',
                         specialty: $professional->specialty,
-                        visitDate: $schedule->start_date->toDateString(),
-                        attendedAppointmentsCount: $schedule->occupiedSlotsCount(),
-                        feeAmount: (float) $schedule->settlement_amount,
+                        visitDate: $visitDate->toDateString(),
+                        attendedAppointmentsCount: $attended,
+                        feeAmount: $feeAmount,
                     ),
                 );
 
-                $schedule->update([
+                $source->update([
                     'fluvia_payable_id' => $result['fluvia_payable_id'],
                 ]);
 

@@ -32,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property VisitScheduleStatus $status
  * @property string|null $consulting_room
  * @property string|null $notes
- * @property string|null $settlement_amount
+ * @property string|null $settlement_amount Liquidación única anterior a `specialist_visit_settlements`
  * @property CarbonImmutable|null $settled_at
  * @property string|null $fluvia_payable_id
  * @property Carbon|null $created_at
@@ -93,6 +93,14 @@ class SpecialistVisitSchedule extends Model
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class, 'visit_schedule_id');
+    }
+
+    /**
+     * @return HasMany<SpecialistVisitSettlement, $this>
+     */
+    public function settlements(): HasMany
+    {
+        return $this->hasMany(SpecialistVisitSettlement::class);
     }
 
     public function occupiedSlotsCount(): int
