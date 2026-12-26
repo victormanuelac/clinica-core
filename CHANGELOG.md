@@ -10,6 +10,7 @@ Todos los cambios relevantes de `clinica-core` se documentan en este archivo sig
 - Tablas oficiales SISPRO en `config/rips_tables.php` y captura de los datos que exige el RIPS: tipo de usuario e incapacidad en la atención, país de residencia y origen en pacientes, documento y servicio habilitado (REPS) en médicos, servicio por CUPS, y cantidad, unidad de dispensación y valor unitario en la fórmula.
 - Migración `2026_12_25_200001_align_rips_fields_with_official_tables`: agrega esos campos, corrige la zona (01 rural, 02 urbana) y convierte finalidades y causas mal rotuladas en atenciones abiertas.
 - `clinica:import-catalogs` y `/landlord/catalogos` aceptan la columna opcional `service_code` en CUPS.
+- `/settings/clinic`: el administrador de cada clínica decide si el porcentaje de los especialistas visitantes incluye los medicamentos dispensados. Viene desactivado y no cambia las visitas ya liquidadas (migración `2026_12_25_230001`).
 
 ### Changed
 - `docker/scripts/backup-db.sh` respalda también los archivos clínicos, comprueba cada copia y solo entonces depura las vencidas. `restore-db.sh` acepta `--files` y valida todo antes de sobrescribir.

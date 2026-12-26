@@ -86,7 +86,7 @@ flowchart TB
   * **Patrón de recurrencia:** Expresión estructurada (`RRULE` / JSON), por ejemplo: *primer y tercer viernes de cada mes*, *último sábado del mes* o fechas específicas.
   * **Capacidad y duración:** Cupo máximo de pacientes por jornada, duración por consulta y hora de inicio/fin.
   * **Estado de la jornada:** `borrador`, `publicada`, `confirmada`, `completada`, `cancelada`.
-  * **Regla de honorarios:** cada fecha de visita se liquida por separado y una sola vez (`LIQUIDACION_VISITA`): tarifa fija por visita, porcentaje de los servicios atendidos ese día o valor manual. Cada liquidación causa su propia cuenta por pagar en Fluvia ERP.
+  * **Regla de honorarios:** cada fecha de visita se liquida por separado y una sola vez (`LIQUIDACION_VISITA`): tarifa fija por visita, porcentaje de los servicios atendidos ese día o valor manual. Cada clínica puede sumar los medicamentos dispensados a la base del porcentaje (`TENANT.visit_fee_includes_medications`, desactivado por defecto). Cada liquidación causa su propia cuenta por pagar en Fluvia ERP.
 
 ---
 
@@ -148,6 +148,7 @@ erDiagram
         string nit
         string reps_code
         string subdomain UK
+        boolean visit_fee_includes_medications "false por defecto"
         string fluvia_tenant_host
         text fluvia_api_token_encrypted
         boolean is_active
@@ -205,6 +206,7 @@ erDiagram
         int attended_appointments_count
         decimal base_amount "nullable"
         decimal fee_percentage "nullable"
+        boolean includes_medications "nullable"
         decimal amount
         string fluvia_payable_id "nullable"
     }

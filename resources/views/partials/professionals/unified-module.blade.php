@@ -600,6 +600,7 @@
                                     {{ $preview['fee']['basis']->label() }} · {{ $preview['fee']['attended'] }} cita(s) atendida(s)
                                     @if ($preview['fee']['base'] !== null)
                                         · {{ rtrim(rtrim(number_format((float) $preview['fee']['percentage'], 2, ',', '.'), '0'), ',') }} % de COP {{ number_format($preview['fee']['base'], 0, ',', '.') }}
+                                        ({{ $preview['fee']['includes_medications'] ? 'incluye medicamentos' : 'sin medicamentos' }})
                                     @endif
                                 </p>
                             </div>

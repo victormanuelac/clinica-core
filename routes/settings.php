@@ -18,6 +18,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('security.edit');
 });
 
+Route::middleware(['auth', 'verified', 'tenant:required', 'feature:visiting_specialists'])->group(function () {
+    Route::livewire('settings/clinic', 'pages::settings.clinic')->name('clinic-settings.edit');
+});
+
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([
         'enroll' => route('security.edit'),

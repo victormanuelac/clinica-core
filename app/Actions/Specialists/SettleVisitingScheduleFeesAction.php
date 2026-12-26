@@ -77,6 +77,7 @@ readonly class SettleVisitingScheduleFeesAction
                     'attended' => $this->calculator->attendedCount($locked, $visitDate),
                     'base' => null,
                     'percentage' => null,
+                    'includes_medications' => null,
                     'amount' => $overrideFeeAmount,
                 ]
                 : $this->calculator->calculate($locked, $visitDate);
@@ -89,6 +90,7 @@ readonly class SettleVisitingScheduleFeesAction
                 'attended_appointments_count' => $fee['attended'],
                 'base_amount' => $fee['base'],
                 'fee_percentage' => $fee['percentage'],
+                'includes_medications' => $fee['includes_medications'],
                 'amount' => number_format($fee['amount'], 2, '.', ''),
                 'settled_by_user_id' => $actor->id,
                 'settled_at' => now()->utc(),
@@ -109,6 +111,7 @@ readonly class SettleVisitingScheduleFeesAction
                     'schedule_id' => $locked->id,
                     'visit_date' => $visitDate,
                     'basis' => $fee['basis']->value,
+                    'includes_medications' => $fee['includes_medications'],
                     'settlement_amount' => $created->amount,
                     'appointments_count' => $fee['attended'],
                 ],
