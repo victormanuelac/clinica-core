@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $reps_code
  * @property string $subdomain
  * @property string $timezone
+ * @property bool $visit_fee_includes_medications
  * @property TenantStatus $status
  * @property string|null $fluvia_tenant_host
  * @property string|null $fluvia_api_token_encrypted
@@ -50,6 +51,7 @@ use Illuminate\Support\Facades\DB;
     'reps_code',
     'subdomain',
     'timezone',
+    'visit_fee_includes_medications',
     'status',
     'fluvia_tenant_host',
     'fluvia_api_token_encrypted',
@@ -82,6 +84,7 @@ class Tenant extends Model
     {
         return [
             'status' => TenantStatus::class,
+            'visit_fee_includes_medications' => 'boolean',
             'is_active' => 'boolean',
             'suspended_by_billing' => 'boolean',
             'suspended_at' => 'immutable_datetime',

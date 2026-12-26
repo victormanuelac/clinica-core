@@ -28,6 +28,10 @@ Regresión en `tests/Feature/Specialists/VisitSettlementTest.php` y `tests/Featu
 2. Las jornadas recurrentes liquidadas antes de este cambio quedaron cerradas. Solo ofrecen fechas posteriores a esa liquidación; revisar si alguna visita anterior quedó sin pagar.
 3. Réplica externa de los respaldos y aviso automático si fallan.
 
+## 2026-12-25 — Base del porcentaje de especialistas, configurable por clínica
+
+Rama `feature/visit-fee-medication-setting`, creada desde `develop`, sin fusionar. El administrador elige en `/settings/clinic` si el porcentaje incluye los medicamentos dispensados (desactivado por defecto). Cada liquidación guarda la regla aplicada. La página solo aparece en planes con especialistas visitantes. Regresión en `tests/Feature/Specialists/VisitSettlementTest.php`.
+
 ## 2026-12-25 — Paso 2 de la evaluación: JSON RIPS y reglas con las tablas oficiales
 
 ### Alcance (rama `fix/step2-rips-json-official-tables`, fusionada en `develop` con el PR #13)

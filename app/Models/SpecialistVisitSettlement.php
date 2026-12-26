@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $attended_appointments_count
  * @property string|null $base_amount
  * @property string|null $fee_percentage
+ * @property bool|null $includes_medications
  * @property string $amount
  * @property int|null $settled_by_user_id
  * @property CarbonImmutable $settled_at
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
     'attended_appointments_count',
     'base_amount',
     'fee_percentage',
+    'includes_medications',
     'amount',
     'settled_by_user_id',
     'settled_at',
@@ -58,6 +60,7 @@ class SpecialistVisitSettlement extends Model
             'attended_appointments_count' => 'integer',
             'base_amount' => 'decimal:2',
             'fee_percentage' => 'decimal:2',
+            'includes_medications' => 'boolean',
             'amount' => 'decimal:2',
             'settled_at' => 'immutable_datetime',
         ];

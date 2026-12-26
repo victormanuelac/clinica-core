@@ -10,6 +10,7 @@ use App\Enums\VisitFeeBasis;
 use App\Models\Appointment;
 use App\Models\ClinicalEncounter;
 use App\Models\SpecialistVisitSchedule;
+use App\Models\Tenant;
 use App\Services\Appointments\AgendaCalendarDataService;
 use App\Services\Rips\RipsChargeCalculator;
 use App\Support\Tenancy\TenantContext;
@@ -68,7 +69,7 @@ readonly class VisitFeeCalculator
     }
 
     /**
-     * @return array{basis: VisitFeeBasis, attended: int, base: float|null, percentage: float|null, amount: float}
+     * @return array{basis: VisitFeeBasis, attended: int, base: float|null, percentage: float|null, includes_medications: bool|null, amount: float}
      *
      * @throws ValidationException cuando falta un dato para calcular sin inventarlo
      */
@@ -79,7 +80,7 @@ readonly class VisitFeeCalculator
         $fixedFee = (float) ($professional->fixed_visit_fee ?? 0);
 
         if ($fixedFee > 0.0) {
-            return ['basis' => VisitFeeBasis::Fixed, 'attended' => $attended->count(), 'base' => null, 'percentage' => null, 'amount' => $fixedFee];
+            return ['basis' => VisitFeeBasis::Fixed, 'attended' => $attended->count(), 'base' => null, 'percentage' => null, 'includes_medications' => null, 'amount' => $fixedFee];
         }
 
         $percentage = (float) ($professional->fee_percentage ?? 0);
@@ -98,7 +99,8 @@ readonly class VisitFeeCalculator
             $this->fail('No hay citas atendidas en esa fecha para liquidar por porcentaje.');
         }
 
-        $amounts = $attended->map(fn (Appointment $appointment): float => $this->careValue($appointment->clinicalEncounter));
+        $includesMedications = $this->includesMedications($schedule);
+        $amounts = $attended->map(fn (Appointment $appointment): float => $this->careValue($appointment->clinicalEncounter, $includesMedications));
         $unpriced = $amounts->filter(static fn (float $amount): bool => $amount <= 0.0)->count();
 
         if ($unpriced > 0) {
@@ -112,6 +114,7 @@ readonly class VisitFeeCalculator
             'attended' => $attended->count(),
             'base' => $base,
             'percentage' => $percentage,
+            'includes_medications' => $includesMedications,
             'amount' => round($base * $percentage / 100, 2),
         ];
     }
@@ -122,9 +125,9 @@ readonly class VisitFeeCalculator
     }
 
     /**
-     * Valor de los servicios de la atención, sin medicamentos dispensados: esos no los presta el especialista.
+     * Valor de la atención que sirve de base: los servicios y, si la clínica lo activó, los medicamentos dispensados.
      */
-    private function careValue(?ClinicalEncounter $encounter): float
+    private function careValue(?ClinicalEncounter $encounter, bool $includesMedications): float
     {
         if ($encounter === null) {
             return 0.0;
@@ -134,9 +137,23 @@ readonly class VisitFeeCalculator
             static fn ($invoice): bool => $invoice->dian_status === DianInvoiceStatus::Accepted,
         );
 
-        return $invoice !== null
-            ? max(0.0, (float) $invoice->subtotal_amount - $this->charges->dispensingTotal($encounter))
-            : $this->charges->proceduresTotal($encounter);
+        if ($invoice !== null) {
+            $total = (float) $invoice->subtotal_amount;
+
+            return $includesMedications ? $total : max(0.0, $total - $this->charges->dispensingTotal($encounter));
+        }
+
+        $services = $this->charges->proceduresTotal($encounter);
+
+        // Sin tarifa de servicios la visita queda bloqueada: los medicamentos solos no son la base completa.
+        return $includesMedications && $services > 0.0
+            ? $services + $this->charges->dispensingTotal($encounter)
+            : $services;
+    }
+
+    private function includesMedications(SpecialistVisitSchedule $schedule): bool
+    {
+        return (bool) Tenant::query()->whereKey($schedule->tenant_id)->value('visit_fee_includes_medications');
     }
 
     /**

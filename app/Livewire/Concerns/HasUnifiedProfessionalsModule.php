@@ -528,7 +528,7 @@ trait HasUnifiedProfessionalsModule
     }
 
     /**
-     * @return array{schedule: SpecialistVisitSchedule, dates: list<string>, fee: array{basis: VisitFeeBasis, attended: int, base: float|null, percentage: float|null, amount: float}|null, error: string|null}|null
+     * @return array{schedule: SpecialistVisitSchedule, dates: list<string>, fee: array{basis: VisitFeeBasis, attended: int, base: float|null, percentage: float|null, includes_medications: bool|null, amount: float}|null, error: string|null}|null
      */
     #[Computed]
     public function settlementPreview(): ?array
